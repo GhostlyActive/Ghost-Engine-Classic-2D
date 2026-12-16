@@ -10,7 +10,8 @@
  *      2) Map generation: BSP recursive split + leaf flattening (file-local)
  *      3) Spatial query: getPosition
  *      4) Build entry point: Save_BSP_Engine
- *      5) Renderer: FillSegment, DrawSegment, DrawWall, RenderBSP
+ *      5) Renderer: FillSegment, DrawSegment, DrawWall, RenderBSP,
+ *         DrawMapBorder
  *      6) View helpers: FieldOfView2Angle
  *      7) Background painting (sky / floor)
  *
@@ -225,6 +226,33 @@ View Save_BSP_Engine()
  * ============================================================================ */
 
 
+// First row of a column that shows the world. The rows above it belong to the
+// FPS counter or to the minimap.
+static int first_world_row(int x)
+{
+#if ENABLE_FPS_COUNTER
+    if (x < FPS_BOX_WIDTH) return FPS_BOX_HEIGHT;
+#endif
+#if ENABLE_MINIMAP
+    if (x >= screenWidth - MINIMAP_BOX) return MINIMAP_BOX;
+#endif
+    return 0;
+}
+
+
+// Draws a vertical strip of the world and leaves out the HUD areas.
+static void draw_strip(Adafruit_SSD1351& tft, int x, int y, int h, uint16_t color)
+{
+    const int covered = first_world_row(x) - y;
+    if (covered > 0)
+    {
+        y += covered;
+        h -= covered;
+    }
+    if (h > 0) tft.drawFastVLine(x, y, h, color);
+}
+
+
 /* ----- 5a) FillSegment --------------------------------------------------
  *
  * Writes one wall column strip to the display.
@@ -287,30 +315,32 @@ void FillSegment(float dist_1, float dist_2,
                 if (colorBuffer[x] == color)
                 {
                     // Same color, only height changed: paint the difference.
-                    int delta   = yBuffer[x] - lineHeight;
-                    int top_old = (screenH - yBuffer[x])  / 2;
-                    int top_new = (screenH - lineHeight)  / 2;
+                    // Odd heights do not split evenly around the center, so
+                    // the lower strip is not a mirror image of the upper one.
+                    const int top_old    = (screenH - yBuffer[x]) / 2;
+                    const int top_new    = (screenH - lineHeight) / 2;
+                    const int bottom_old = top_old + yBuffer[x];
+                    const int bottom_new = top_new + lineHeight;
 
-                    if (delta > 0)
+                    if (lineHeight < yBuffer[x])
                     {
                         // Wall got smaller -> reveal sky/floor strips.
                         // Above-wall strip is fully in the sky region;
                         // below-wall strip is fully in the floor region
                         // (walls are centered around screenH/2).
 #if ENABLE_FLOOR_AND_SKY
-                        tft.drawFastVLine(x, top_old,           top_new - top_old, SKY_COLOR);
-                        tft.drawFastVLine(x, screenH - top_new, top_new - top_old, FLOOR_COLOR);
+                        draw_strip(tft, x, top_old,    top_new - top_old,       SKY_COLOR);
+                        draw_strip(tft, x, bottom_new, bottom_old - bottom_new, FLOOR_COLOR);
 #else
-                        tft.drawFastVLine(x, top_old,           top_new - top_old, BLACK);
-                        tft.drawFastVLine(x, screenH - top_new, top_new - top_old, BLACK);
+                        draw_strip(tft, x, top_old,    top_new - top_old,       BLACK);
+                        draw_strip(tft, x, bottom_new, bottom_old - bottom_new, BLACK);
 #endif
                     }
                     else
                     {
                         // Wall got bigger -> paint wall over the revealed strips.
-                        tft.drawFastVLine(x, top_new, top_old - top_new, color);
-                        int begin_y = screenH - top_new - (top_old - top_new) - 1;
-                        tft.drawFastVLine(x, begin_y, top_old - top_new, color);
+                        draw_strip(tft, x, top_new,    top_old - top_new,       color);
+                        draw_strip(tft, x, bottom_old, bottom_new - bottom_old, color);
                     }
                 }
                 else
@@ -322,7 +352,7 @@ void FillSegment(float dist_1, float dist_2,
                     int bottom = top + lineHeight;
 
                     paint_background_strip(tft, x, 0,      top);
-                    tft.drawFastVLine(x, top, lineHeight, color);
+                    draw_strip(tft, x, top, lineHeight, color);
                     paint_background_strip(tft, x, bottom, screenH - bottom);
                 }
             }
@@ -330,7 +360,7 @@ void FillSegment(float dist_1, float dist_2,
             {
                 // Same height, just a color change. Wall area only.
                 int top = (screenH - lineHeight) / 2;
-                tft.drawFastVLine(x, top, lineHeight, color);
+                draw_strip(tft, x, top, lineHeight, color);
             }
 
             yBuffer[x]     = lineHeight;
@@ -417,10 +447,10 @@ void DrawSegment(xy edge1, xy edge2,
     float vx2 = static_cast<float>(edge2.x) - static_cast<float>(P.player_px);
     float vy2 = static_cast<float>(edge2.y) - static_cast<float>(P.player_py);
 
-    float fx =  cosf(V.playerAngle);
-    float fy = -sinf(V.playerAngle);
-    float rx =  sinf(V.playerAngle);
-    float ry =  cosf(V.playerAngle);
+    float fx =  V.cosAngle;
+    float fy = -V.sinAngle;
+    float rx =  V.sinAngle;
+    float ry =  V.cosAngle;
 
     float depth1 = vx1 * fx + vy1 * fy;
     float lat1   = vx1 * rx + vy1 * ry;
@@ -428,7 +458,7 @@ void DrawSegment(xy edge1, xy edge2,
     float lat2   = vx2 * rx + vy2 * ry;
 
     // (2) clip against the three planes of the camera frustum.
-    const float tan_half = tanf(V.FOV * 0.5f);
+    const float tan_half = V.tanHalfFOV;
 
     // near plane:  depth - NEAR_PLANE_DEPTH >= 0
     if (!clip_plane(depth1, lat1, depth2, lat2, 1.0f, 0.0f, -NEAR_PLANE_DEPTH))
@@ -591,6 +621,26 @@ void RenderBSP(Tree* node, Adafruit_SSD1351& tft, const BSP_Player& P, const Vie
 }
 
 
+/* ----- 5e) DrawMapBorder ------------------------------------------------
+ *
+ * The player cannot walk past the edge of the map. These four walls make
+ * that limit visible. They enclose all sectors, so they have to be drawn
+ * last and only fill the columns that are still free.
+ * ---------------------------------------------------------------------- */
+void DrawMapBorder(Adafruit_SSD1351& tft, const BSP_Player& P, const View& V)
+{
+    constexpr xy lu = {0,        0       };
+    constexpr xy ru = {map_Size, 0       };
+    constexpr xy rd = {map_Size, map_Size};
+    constexpr xy ld = {0,        map_Size};
+
+    DrawSegment(lu, ru, BORDER_COLOR, tft, P, V);
+    DrawSegment(ru, rd, BORDER_COLOR, tft, P, V);
+    DrawSegment(rd, ld, BORDER_COLOR, tft, P, V);
+    DrawSegment(ld, lu, BORDER_COLOR, tft, P, V);
+}
+
+
 /* ============================================================================
  *  6) View helpers
  * ============================================================================ */
@@ -599,6 +649,10 @@ void FieldOfView2Angle(View& V)
 {
     V.playerAngle = fmodf(V.playerAngle, 2.0f * PI);
     if (V.playerAngle < 0) V.playerAngle += 2.0f * PI;
+
+    V.sinAngle   = sinf(V.playerAngle);
+    V.cosAngle   = cosf(V.playerAngle);
+    V.tanHalfFOV = tanf(V.FOV * 0.5f);
 }
 
 
@@ -616,20 +670,20 @@ void paint_background_strip(Adafruit_SSD1351& tft, int x, int y, int h)
 
     if (bottom <= mid)
     {
-        tft.drawFastVLine(x, y, h, SKY_COLOR);
+        draw_strip(tft, x, y, h, SKY_COLOR);
     }
     else if (y >= mid)
     {
-        tft.drawFastVLine(x, y, h, FLOOR_COLOR);
+        draw_strip(tft, x, y, h, FLOOR_COLOR);
     }
     else
     {
         // Strip straddles the horizon: paint two sub-strips.
-        tft.drawFastVLine(x, y,    mid - y,      SKY_COLOR);
-        tft.drawFastVLine(x, mid,  bottom - mid, FLOOR_COLOR);
+        draw_strip(tft, x, y,    mid - y,      SKY_COLOR);
+        draw_strip(tft, x, mid,  bottom - mid, FLOOR_COLOR);
     }
 #else
-    tft.drawFastVLine(x, y, h, BLACK);
+    draw_strip(tft, x, y, h, BLACK);
 #endif
 }
 

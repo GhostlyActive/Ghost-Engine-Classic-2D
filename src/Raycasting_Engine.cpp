@@ -1,4 +1,5 @@
 #include "Raycasting_Engine.h"
+#include "Frame_Marker.h"
 
 
 /*
@@ -27,6 +28,8 @@ void Load_Ray_Engine(Adafruit_SSD1351& tft, Player p)
 
   for(;;)
   {
+    mark_phase(FramePhase::World);
+
     // Serial monitor input (parallel to hardware buttons)
     Serial_poll();
 
@@ -144,24 +147,26 @@ void Load_Ray_Engine(Adafruit_SSD1351& tft, Player p)
         // If same color
         if(colorBuffer[x] == Wall_col)
         {
-        int differenz = yBuffer[x]-lineHeight;
-        int one = (128- yBuffer[x])/2;
-        int two = (128-lineHeight)/2;
+        // Odd heights do not split evenly around the center, so the lower
+        // strip is not a mirror image of the upper one.
+        int top_old = (screenHeight - yBuffer[x])/2;
+        int top_new = (screenHeight - lineHeight)/2;
+        int bottom_old = top_old + yBuffer[x];
+        int bottom_new = top_new + lineHeight;
 
         // New line is getting smaller. Delete just the unwanted lines above and below the wall.
-        if(differenz > 0)
+        if(lineHeight < yBuffer[x])
         {
-          tft.drawFastVLine(x, one, two-one, BLACK);                  //above 
-          tft.drawFastVLine(x, screenWidth-two, two-one, BLACK);      //below
+          tft.drawFastVLine(x, top_old, top_new-top_old, BLACK);            //above
+          tft.drawFastVLine(x, bottom_new, bottom_old-bottom_new, BLACK);   //below
         }
 
 
         // New line is getting bigger
         else
         {
-          tft.drawFastVLine(x, two, one-two, Wall_col);
-          int begin_y = screenWidth-two-(one-two)-1;
-          tft.drawFastVLine(x, begin_y, one-two, Wall_col);
+          tft.drawFastVLine(x, top_new, top_old-top_new, Wall_col);
+          tft.drawFastVLine(x, bottom_old, bottom_new-bottom_old, Wall_col);
         }
 
         // If another color
@@ -194,6 +199,7 @@ void Load_Ray_Engine(Adafruit_SSD1351& tft, Player p)
 
 		// ----- Controls -----
 		// forward / backward / rotate right / rotate left
+    mark_phase(FramePhase::Input);
 
 
     //Rotations with rotation matrix

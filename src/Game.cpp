@@ -1,6 +1,7 @@
 #include "Game.h"
 #include "Menu.h"
 #include "Controls.h"
+#include "Frame_Marker.h"
 
 
 /* ============================================================================
@@ -11,8 +12,9 @@
  *
  *  Frame loop:
  *      Serial_poll()           // drain Serial -> one-shot flags
- *      FieldOfView2Angle(V)    // wrap player angle into [0, 2*PI)
+ *      FieldOfView2Angle(V)    // wrap player angle, update sin / cos / tan
  *      RenderBSP()             // draw the world for this frame
+ *      DrawMapBorder()         // fill the remaining columns
  *      column cleanup          // erase stale columns
  *      input -> movement       // hold-poll buttons + Serial keystrokes
  * ============================================================================ */
@@ -82,84 +84,132 @@ static void try_move(BSP_Player& P, View& V, int new_x, int new_y)
 
 /* ----- HUD overlays ------------------------------------------------------ */
 //
-// Drawn AFTER the world each frame, so they always sit on top. Both are
-// compile-time gated by the toggles in BSP_Settings.h - when disabled the
-// preprocessor strips them out completely.
+// The renderer leaves the HUD areas out, so nothing paints over them. The map
+// is drawn once. After that, only the player marker and the frame counter
+// change. Both overlays can be switched off in BSP_Settings.h.
 
 #if ENABLE_MINIMAP
-// Top-down minimap in the upper-right corner. Each BSP leaf that is a wall
-// is drawn as a small filled rect in its wall color. The player is a white
-// dot with a short yellow line in the view direction.
-static void draw_minimap(Adafruit_SSD1351& tft, const BSP_Player& P, const View& V)
+
+static constexpr int MAP_X       = screenWidth - MINIMAP_SIZE - 1;   // inside the frame
+static constexpr int MAP_Y       = 1;
+static constexpr int MARKER_LINE = 5;
+
+static_assert(static_cast<int32_t>(map_Size) * MINIMAP_SIZE <= INT16_MAX,
+              "minimap coordinates have to fit into a 16-bit int");
+
+
+// Player position and view direction in minimap pixels.
+struct MapMarker
 {
-    constexpr int size = MINIMAP_SIZE;
-    constexpr int ox   = screenWidth - size;
-    constexpr int oy   = 0;
+    int x;
+    int y;
+    int line_x;
+    int line_y;
+};
 
-    // Background + frame.
-    tft.fillRect(ox, oy, size, size, BLACK);
-    tft.drawRect(ox, oy, size, size, WHITE);
 
-    // Walls (scaled to mini space).
+static int to_map(int world)
+{
+    return world * MINIMAP_SIZE / map_Size;
+}
+
+
+// Top-down map in the upper-right corner. Each BSP leaf that is a wall is
+// drawn as a small filled rect in its wall color.
+static void draw_minimap(Adafruit_SSD1351& tft, const View& V)
+{
+    tft.fillRect(MAP_X, MAP_Y, MINIMAP_SIZE, MINIMAP_SIZE, BLACK);
+    tft.drawRect(MAP_X - 1, MAP_Y - 1, MINIMAP_BOX, MINIMAP_BOX, WHITE);
+
     for (int i = 0; i < V.rooms; ++i)
     {
         const Container& s = V.leaves[i].leaf;
         if (!s.is_wall) continue;
 
-        const int x = ox + static_cast<int>(static_cast<int32_t>(s.x) * size / map_Size);
-        const int y = oy + static_cast<int>(static_cast<int32_t>(s.y) * size / map_Size);
-        int w       = static_cast<int>(static_cast<int32_t>(s.w) * size / map_Size);
-        int h       = static_cast<int>(static_cast<int32_t>(s.h) * size / map_Size);
-        if (w < 1) w = 1;
-        if (h < 1) h = 1;
-        tft.fillRect(x, y, w, h, s.color);
+        const int x = to_map(s.x);
+        const int y = to_map(s.y);
+        tft.fillRect(MAP_X + x, MAP_Y + y, to_map(s.x + s.w) - x, to_map(s.y + s.h) - y, s.color);
     }
-
-    // Player position + view direction.
-    const int px = ox + static_cast<int>(static_cast<int32_t>(P.player_px) * size / map_Size);
-    const int py = oy + static_cast<int>(static_cast<int32_t>(P.player_py) * size / map_Size);
-
-    constexpr int line_len = 5;
-    const int ex = px + static_cast<int>( cosf(V.playerAngle) * line_len);
-    const int ey = py + static_cast<int>(-sinf(V.playerAngle) * line_len);
-
-    tft.drawLine(px, py, ex, ey, YELLOW);
-    tft.fillRect(px - 1, py - 1, 2, 2, WHITE);
 }
+
+
+// Color of the map below a minimap pixel.
+static uint16_t map_color_at(const View& V, int x, int y)
+{
+    constexpr int half_pixel = map_Size / MINIMAP_SIZE / 2;
+
+    const Tree* sector = getPosition(x * map_Size / MINIMAP_SIZE + half_pixel,
+                                     y * map_Size / MINIMAP_SIZE + half_pixel, V.bspRoot);
+    const Container& leaf = V.leaves[sector->leaf.order - 1].leaf;
+    return leaf.is_wall ? leaf.color : BLACK;
+}
+
+
+// Draws the player as a white dot with a short yellow line in the view
+// direction, or brings back the map where the marker was.
+static void paint_marker(Adafruit_SSD1351& tft, const View& V, const MapMarker& marker, bool is_visible)
+{
+    const auto paint = [&](int x, int y, uint16_t color)
+    {
+        if (x < 0 || y < 0 || x >= MINIMAP_SIZE || y >= MINIMAP_SIZE) return;
+        tft.drawPixel(MAP_X + x, MAP_Y + y, is_visible ? color : map_color_at(V, x, y));
+    };
+
+    for (int i = 1; i <= MARKER_LINE; ++i)
+        paint(marker.x + marker.line_x * i / MARKER_LINE,
+              marker.y + marker.line_y * i / MARKER_LINE, YELLOW);
+
+    paint(marker.x - 1, marker.y - 1, WHITE);
+    paint(marker.x,     marker.y - 1, WHITE);
+    paint(marker.x - 1, marker.y,     WHITE);
+    paint(marker.x,     marker.y,     WHITE);
+}
+
+
+// Moves the marker if the player has moved or turned far enough to see it.
+static void update_marker(Adafruit_SSD1351& tft, const BSP_Player& P, const View& V, MapMarker& shown)
+{
+    const MapMarker current = {
+        to_map(P.player_px),
+        to_map(P.player_py),
+        static_cast<int>( V.cosAngle * MARKER_LINE),
+        static_cast<int>(-V.sinAngle * MARKER_LINE),
+    };
+
+    if (current.x == shown.x && current.line_x == shown.line_x &&
+        current.y == shown.y && current.line_y == shown.line_y) return;
+
+    paint_marker(tft, V, shown, false);
+    paint_marker(tft, V, current, true);
+    shown = current;
+}
+
 #endif
 
 
 #if ENABLE_FPS_COUNTER
-// Updates an internal counter every frame; recomputes the displayed value
-// roughly twice a second. The text strip is always redrawn (cheap, ~24*9
-// pixels) so a wall sliding into the corner cannot half-eat the digits.
+// Counts the frames and refreshes the displayed value twice a second.
 static void draw_fps(Adafruit_SSD1351& tft)
 {
-    constexpr int box_w = 24;
-    constexpr int box_h = 9;
     constexpr unsigned long window_ms = 500;
 
     static unsigned long window_start = 0;
     static int           frame_count  = 0;
-    static int           displayed    = 0;
 
     ++frame_count;
-    const unsigned long now = millis();
-    if (window_start == 0) window_start = now;            // first call
+    const unsigned long now     = millis();
     const unsigned long elapsed = now - window_start;
-    if (elapsed >= window_ms)
-    {
-        displayed    = static_cast<int>(
-                          static_cast<uint32_t>(frame_count) * 1000UL / elapsed);
-        window_start = now;
-        frame_count  = 0;
-    }
+    if (elapsed < window_ms) return;
 
-    tft.fillRect(0, 0, box_w, box_h, BLACK);
+    const int fps = static_cast<int>(static_cast<uint32_t>(frame_count) * 1000UL / elapsed);
+    window_start  = now;
+    frame_count   = 0;
+
+    tft.fillRect(0, 0, FPS_BOX_WIDTH, FPS_BOX_HEIGHT, BLACK);
     tft.setCursor(1, 1);
     tft.setTextSize(1);
     tft.setTextColor(WHITE);
-    tft.print(displayed);
+    tft.print(fps);
 }
 #endif
 
@@ -182,6 +232,69 @@ static void out_of_ram_screen(Adafruit_SSD1351& tft)
     tft.print("iteration=");
     tft.println(iteration);
     delay(2500);
+}
+
+
+/* ----- World setup ------------------------------------------------------- */
+
+// Turns random sectors into walls and keeps the spawn sector empty.
+// Returns the number of free sectors.
+static int scatter_walls(View& V, int spawnIdx)
+{
+    int free_sectors = 0;
+
+    for (int i = 0; i < V.rooms; i++)
+    {
+        Container& sector = V.leaves[i].leaf;
+
+        sector.is_wall = i != spawnIdx && random(0, 100) < WALL_DENSITY_PERCENT;
+        sector.color   = sector.is_wall ? WALL_COLORS[random(0, NUM_WALL_COLORS)] : BLACK;
+
+        if (!sector.is_wall) ++free_sectors;
+    }
+    return free_sectors;
+}
+
+
+// Counts the free sectors the player can walk to from `start`. Neighbors are
+// found by looking up the point just past the middle of each side.
+static int count_reachable(const View& V, int start)
+{
+    constexpr int max_sectors = 1 << iteration;
+
+    bool    seen[max_sectors] = {};
+    uint8_t todo[max_sectors];
+    int     pending = 0;
+    int     reached = 0;
+
+    seen[start]     = true;
+    todo[pending++] = start;
+
+    while (pending > 0)
+    {
+        const Container& s = V.leaves[todo[--pending]].leaf;
+        ++reached;
+
+        const xy neighbors[] = {
+            { s.x - 1,       s.cy()        },
+            { s.x + s.w + 1, s.cy()        },
+            { s.cx(),        s.y - 1       },
+            { s.cx(),        s.y + s.h + 1 },
+        };
+
+        for (const xy& point : neighbors)
+        {
+            const Tree* neighbor = getPosition(point.x, point.y, V.bspRoot);
+            if (neighbor == nullptr) continue;          // outside the map
+
+            const int idx = neighbor->leaf.order - 1;
+            if (seen[idx] || V.leaves[idx].leaf.is_wall) continue;
+
+            seen[idx]       = true;
+            todo[pending++] = idx;
+        }
+    }
+    return reached;
 }
 
 
@@ -213,22 +326,12 @@ void Game_start(Adafruit_SSD1351& tft)
         }
     }
 
-    // Scatter random walls, skipping the spawn sector.
-    for (int i = 0; i < V.rooms; i++)
+    for (int attempt = 0; attempt < MAX_MAP_ATTEMPTS; ++attempt)
     {
-        if (i == spawnIdx) continue;
-
-        if (random(0, 100) < WALL_DENSITY_PERCENT)
-        {
-            V.leaves[i].leaf.is_wall = true;
-            V.leaves[i].leaf.color   = WALL_COLORS[random(0, NUM_WALL_COLORS)];
-        }
+        const int free_sectors = scatter_walls(V, spawnIdx);
+        const int reachable    = count_reachable(V, spawnIdx);
+        if (reachable * 100 >= free_sectors * MIN_REACHABLE_PERCENT) break;
     }
-
-    // Force the spawn sector empty (defensive: random() above can't have
-    // touched it, but if any code path changes that this still wins).
-    V.leaves[spawnIdx].leaf.is_wall = false;
-    V.leaves[spawnIdx].leaf.color   = BLACK;
 
     P.player_px   = V.leaves[spawnIdx].leaf.cx();
     P.player_py   = V.leaves[spawnIdx].leaf.cy();
@@ -263,14 +366,21 @@ void Game_loop(Adafruit_SSD1351& tft, BSP_Player P, View V)
     // subsequent frames are delta-redraws on top of this background.
     paint_full_background(tft);
 
+#if ENABLE_MINIMAP
+    draw_minimap(tft, V);
+    MapMarker marker = {};
+#endif
+
     for (;;)
     {
         // ----- Per-frame state -----
+        mark_phase(FramePhase::World);
         Serial_poll();
         FieldOfView2Angle(V);
 
         // ----- Render -----
         RenderBSP(V.bspRoot, tft, P, V);
+        DrawMapBorder(tft, P, V);
 
         // Repaint the sky/floor over any column that lost its wall this
         // frame. Without this, last frame's wall would linger.
@@ -291,14 +401,16 @@ void Game_loop(Adafruit_SSD1351& tft, BSP_Player P, View V)
         memset(xBuffer, 0, screenWidth * sizeof(bool));
 
         // ----- HUD overlays -----
+        mark_phase(FramePhase::Hud);
 #if ENABLE_MINIMAP
-        draw_minimap(tft, P, V);
+        update_marker(tft, P, V, marker);
 #endif
 #if ENABLE_FPS_COUNTER
         draw_fps(tft);
 #endif
 
         // ----- Input -----
+        mark_phase(FramePhase::Input);
         btn_Bounce_F.update();
         btn_Bounce_B.update();
         btn_Bounce_L.update();

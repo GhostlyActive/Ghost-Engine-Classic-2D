@@ -71,22 +71,30 @@ constexpr float NEAR_PLANE_DEPTH = 1.0f;
 constexpr uint16_t SKY_COLOR   = 0x29C7;   // soft slate blue-gray
 constexpr uint16_t FLOOR_COLOR = 0x4208;   // dark gray
 
+// Color of the four walls around the map.
+constexpr uint16_t BORDER_COLOR = 0x8410;  // medium gray
+
 
 /* ---- HUD overlays ---- */
 //
-// Cosmetic overlays painted on top of the world each frame. Both are
-// individually toggle-able. Disabling sets the compile-time branch to a
-// no-op, so the engine pays zero runtime cost.
+// Each overlay has a fixed area that the renderer leaves out, and is only
+// redrawn when its content changes. Both are individually toggle-able. With a
+// toggle set to 0, the code is left out and the world fills the area.
 
 // FPS counter in the top-left corner (small white digits over black).
 #define ENABLE_FPS_COUNTER  1
+
+constexpr int FPS_BOX_WIDTH  = 24;
+constexpr int FPS_BOX_HEIGHT = 9;
 
 // Top-down map in the top-right corner showing the BSP sectors as colored
 // rects, the player as a white dot, and the view direction as a yellow line.
 #define ENABLE_MINIMAP      1
 
-// Side length of the minimap in pixels.
+// Side length of the map in pixels, and of the box including its frame.
+// 32 pixels give every sector the same size of 4 x 4 pixels.
 constexpr int MINIMAP_SIZE = 32;
+constexpr int MINIMAP_BOX  = MINIMAP_SIZE + 2;
 
 
 /* ----- 4) Gameplay ------------------------------------------------------- */
@@ -94,6 +102,12 @@ constexpr int MINIMAP_SIZE = 32;
 // Probability (0..100) that a leaf sector is randomly turned into a wall.
 // 22 keeps the world open; raise toward 35-40 for a denser maze.
 constexpr int WALL_DENSITY_PERCENT = 22;
+
+// A random layout can wall the player in. It is drawn again until this share
+// of the free sectors can be reached from the spawn point. The limit on the
+// attempts keeps very dense settings from looping forever.
+constexpr int MIN_REACHABLE_PERCENT = 75;
+constexpr int MAX_MAP_ATTEMPTS      = 20;
 
 // Player collision radius in world units. The collision check tests the
 // player center plus four points at +/- this radius along X and Y, so the

@@ -87,6 +87,12 @@ struct View
     float playerAngle = SPAWN_ANGLE;
     float FOV         = (5.0f * PI / 9.0f);   // 100 degrees
 
+    // Derived from the two angles above. FieldOfView2Angle() updates them
+    // once per frame, because sin, cos and tan are slow on AVR.
+    float sinAngle    = 0.0f;
+    float cosAngle    = 1.0f;
+    float tanHalfFOV  = 1.0f;
+
     Tree* leaves;          // flat leaf array - wall data lives here
     Tree* bspRoot;         // root of the BSP tree
 };
@@ -112,6 +118,7 @@ Tree* getPosition(int value_x, int value_y, Tree* node);
 //                 space + near-plane clipping; then calls FillSegment.
 // DrawWall      : picks the visible faces of a wall sector and draws them.
 // RenderBSP     : true front-to-back BSP traversal with xBuffer occlusion.
+// DrawMapBorder : the four outer walls, drawn after everything else.
 
 void FillSegment(float dist_1, float dist_2,
                  int x_pos_1, int x_pos_2,
@@ -128,11 +135,14 @@ void DrawWall(Tree* wall,
 void RenderBSP(Tree* node,
                Adafruit_SSD1351& tft, const BSP_Player& P, const View& V);
 
+void DrawMapBorder(Adafruit_SSD1351& tft, const BSP_Player& P, const View& V);
+
 
 /* ----- View helpers ----------------------------------------------------- */
 
-// Wraps V.playerAngle into [0, 2*PI). Takes V by reference so the
-// normalisation actually persists on the caller's struct.
+// Wraps V.playerAngle into [0, 2*PI) and updates the values derived from it.
+// Takes V by reference so the changes persist on the caller's struct. Has to
+// run before the first wall of a frame is drawn.
 void FieldOfView2Angle(View& V);
 
 
