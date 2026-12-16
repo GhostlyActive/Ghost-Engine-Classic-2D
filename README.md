@@ -127,7 +127,7 @@ The display is connected over SPI, a serial bus. Even at 8 MHz, the highest spee
 
 The example shows a view with many walls. On average, turning sends about 1,000 pixels per frame and walking about 140. If the player stands still, almost nothing is sent.
 
-The frame counter and the minimap have their own area, which the walls leave out. The map is drawn once, and after that only the marker of the player moves. Depending on the view, the engine reaches about 25 to 60 frames per second. All of these numbers were measured in the [simulator](#option-1-simulator).
+The frame counter and the minimap have their own area, which the walls leave out. The map is drawn once, and after that only the marker of the player moves. Depending on the view, the BSP renderer reaches about 25 to 60 frames per second. All of these numbers were measured in the [simulator](#option-1-simulator).
 
 
 ### Fitting into 8 KB
@@ -138,10 +138,10 @@ This is how the 8,192 bytes of RAM are used while the BSP renderer is running:
 | ------------------------------------- | -----------: |
 | BSP tree, 127 nodes                   |        2,413 |
 | List of the 64 sectors                |        1,090 |
-| Map of the raycaster, 24×24 cells     |        1,152 |
+| Map of the raycaster, 24×24 cells     |          576 |
 | Column buffers                        |          640 |
-| Arduino core, libraries and the rest  |    about 550 |
-| Free for the stack                    |  about 2,340 |
+| Arduino core, libraries and the rest  |    about 540 |
+| Free for the stack                    |  about 2,930 |
 
 The stack uses up to about 1,000 bytes of the free part. A tree node takes up 17 bytes. A seventh round of cuts would need more than 9 KB in total, so 64 sectors are the limit on this board.
 
@@ -151,7 +151,7 @@ The stack uses up to about 1,000 bytes of the free part. A tree node takes up 17
 No Arduino, no display and no cables are needed. The simulator runs the compiled firmware on an emulated Arduino Mega in the browser. It is the same program that runs on the board, so the picture and the speed are the same as well.
 
 <p align="center">
-  <img src="Media/Simulator.png" alt="The simulator with the emulated display and its buttons on the left, and the frame rate, the time per frame and the map number on the right">
+  <img src="Media/Simulator.png" alt="The simulator. At the top are the buttons BSP, Raycasting, Map editor and Start menu. Below are the emulated display with its buttons on the left, and the frame rate, the time per frame and the map number on the right.">
 </p>
 
 **Online:** [open the simulator](https://ghostlyactive.github.io/Ghost-Engine-Classic-2D/). Nothing has to be installed.
@@ -166,7 +166,9 @@ No Arduino, no display and no cables are needed. The simulator runs the compiled
 
 The first start takes a few minutes, because PlatformIO downloads the compiler and the libraries.
 
-The panel next to the display shows how long the board needs for a frame, what it spends the time on, and how much RAM is left. The map number selects a random map, so a change can be tested on the same map again.
+The page starts with the BSP renderer. With the buttons at the top you can switch to the raycaster, to its map editor, or to the start menu that the real board shows.
+
+The panel next to the display shows how long the board needs for a frame, what it spends the time on, and how much RAM is left. The map number selects one of the random maps for BSP, so a change can be tested on the same map again.
 
 <p align="center">
   <img src="Media/Simulator_Comparison.jpeg" width="640" alt="Photo of the display next to the same scene in the simulator. Both show the same walls and 18 frames per second."><br>
@@ -222,18 +224,18 @@ The online version is updated automatically after every push to `main`, as long 
 
 **PLAY** starts the BSP renderer. The player begins in a corner of a random map and can walk around freely.
 
-**RAYCAST** opens a map editor with 24×24 cells. You place walls there and then enter the map in first person.
+**RAYCAST** opens a map editor with 24×24 cells. It starts with an example map, which you can change and then enter in first person.
 
 | Button   | Pin | Key | Menu           | PLAY         | Map editor           | Raycaster    |
 | -------- | --- | --- | -------------- | ------------ | -------------------- | ------------ |
-| Forward  | 2   | `w` | Select PLAY    | Walk forward | Cursor up            | Step forward |
-| Backward | 3   | `s` | Select RAYCAST | Walk back    | Cursor down          | Step back    |
+| Forward  | 2   | `w` | Select PLAY    | Walk forward | Cursor up            | Walk forward |
+| Backward | 3   | `s` | Select RAYCAST | Walk back    | Cursor down          | Walk back    |
 | Left     | 4   | `a` |                | Turn left    | Cursor left          | Turn left    |
 | Right    | 5   | `d` |                | Turn right   | Cursor right         | Turn right   |
 | Action 1 | 6   | `e` | Confirm        |              | Change the cell      |              |
 | Action 2 | 7   | `q` |                |              | Start at the cursor  |              |
 
-The keys work in the serial monitor at 115200 baud, and `h` prints a list of them. In PLAY the buttons can be held down. Everywhere else, and on the keyboard, each press is one step.
+The keys work in the serial monitor at 115200 baud, and `h` prints a list of them. The buttons can be held down to keep walking, turning or moving the cursor. In the serial monitor, each key press is one step.
 
 In the map editor, Action 1 switches a cell from empty to blue, green, red and back to empty. The raycaster only starts if the cell under the cursor is empty. To return to the menu, press the reset button on the board.
 
@@ -251,7 +253,7 @@ The most important values for PLAY are in [`include/BSP_Settings.h`](include/BSP
 | `ENABLE_FPS_COUNTER`   | 1       | Frame counter in the top left corner            |
 | `ENABLE_MINIMAP`       | 1       | Minimap in the top right corner                 |
 
-The field of view is part of `View` in [`include/BSP_Engine.h`](include/BSP_Engine.h). The raycaster has its own values in [`include/Raycasting_Settings.h`](include/Raycasting_Settings.h).
+The field of view is part of `View` in [`include/BSP_Engine.h`](include/BSP_Engine.h). The raycaster has its own values in [`include/Raycasting_Settings.h`](include/Raycasting_Settings.h), and its example map is in [`src/Raycasting_Settings.cpp`](src/Raycasting_Settings.cpp).
 
 
 ## Code overview
