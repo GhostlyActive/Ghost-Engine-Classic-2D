@@ -29,8 +29,8 @@
     <header class="page-header">
       <h1>Ghost Engine simulator</h1>
       <p>
-        A 3D engine for the Arduino Mega 2560, running on an emulated board.
-        Walk around with W, A, S and D or the arrow keys.
+        A 3D engine for the Arduino Mega 2560, running on an emulated board. It
+        has two renderers, and you can try both of them here.
       </p>
       <p id="firmware-status" class="secondary" role="status">
         Loading the firmware…
@@ -42,6 +42,25 @@
       <pre id="build-output" tabindex="0"></pre>
     </section>
 
+    <div id="modes" class="modes" role="group" aria-label="What to run">
+      <button type="button" data-mode="bsp">
+        <strong>BSP</strong>
+        As in Doom
+      </button>
+      <button type="button" data-mode="raycasting">
+        <strong>Raycasting</strong>
+        As in Wolfenstein 3D
+      </button>
+      <button type="button" data-mode="editor">
+        <strong>Map editor</strong>
+        Change the map of the raycaster
+      </button>
+      <button type="button" data-mode="menu">
+        <strong>Start menu</strong>
+        Begin like the real board
+      </button>
+    </div>
+
     <main class="page">
       <section class="device" aria-label="Display and buttons">
         <canvas
@@ -52,6 +71,18 @@
           role="img"
           aria-label="The emulated OLED with 128 by 128 pixels"
         ></canvas>
+
+        <p class="instructions" data-visible-in="bsp raycasting" hidden>
+          Walk around with W, A, S and D, the arrow keys or the buttons below.
+        </p>
+        <p class="instructions" data-visible-in="editor" hidden>
+          Move the cursor with W, A, S and D. E changes the wall in a cell, Q
+          starts the raycaster in an empty cell.
+        </p>
+        <p class="instructions" data-visible-in="menu" hidden>
+          Choose with W and S, confirm with E. PLAY starts the BSP renderer,
+          RAYCAST opens the map editor of the raycaster.
+        </p>
 
         <div id="button-pad" class="button-pad">
           <button type="button" data-button="forward">
@@ -136,16 +167,24 @@
 
         <section class="panel" aria-labelledby="map-title">
           <h2 id="map-title">Map</h2>
+          <p data-visible-in="raycasting editor" hidden>
+            The raycaster starts with an example map. You can change it in the
+            map editor. After a restart, the example map is back.
+          </p>
           <div class="map-controls">
-            <label for="map-number">Map number</label>
-            <input id="map-number" type="number" min="0" max="1023" step="1" />
-            <button id="random-map" type="button">Random map</button>
+            <div class="map-controls" data-visible-in="bsp menu" hidden>
+              <label for="map-number">Map number</label>
+              <input
+                id="map-number"
+                type="number"
+                min="0"
+                max="1023"
+                step="1"
+              />
+              <button id="random-map" type="button">Random map</button>
+            </div>
             <button id="restart" type="button">Restart</button>
           </div>
-          <label class="checkbox">
-            <input id="skip-menu" type="checkbox" />
-            Skip the menu and start PLAY
-          </label>
         </section>
 
         <section class="panel" aria-labelledby="serial-title">

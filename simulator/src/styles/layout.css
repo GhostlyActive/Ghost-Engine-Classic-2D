@@ -17,6 +17,35 @@
   margin: var(--space-8) auto 0;
 }
 
+.modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  max-width: var(--width-page);
+  margin: 0 auto var(--space-6);
+}
+
+.modes button {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-align: left;
+}
+
+.modes strong {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-normal);
+}
+
+.modes [aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.modes [aria-pressed="true"] strong {
+  color: var(--color-accent);
+}
+
 .page {
   display: grid;
   grid-template-columns: minmax(0, var(--width-display)) minmax(0, 1fr);
@@ -31,6 +60,10 @@
   border-radius: var(--radius-small);
   background: var(--color-display);
   image-rendering: pixelated;
+}
+
+.instructions {
+  margin-top: var(--space-3);
 }
 
 .button-pad {
@@ -120,16 +153,6 @@
   width: var(--width-number-input);
 }
 
-.checkbox {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.checkbox input {
-  accent-color: var(--color-accent);
-}
-
 .serial-log {
   height: var(--height-log);
   overflow: auto;
@@ -139,6 +162,10 @@
 @media (max-width: 52rem) {
   body {
     padding: var(--space-4);
+  }
+
+  .modes {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .page {

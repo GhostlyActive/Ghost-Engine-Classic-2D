@@ -1,15 +1,18 @@
 import { getElement } from "@/ui/element";
+import {
+  readAddressParameter,
+  writeAddressParameter,
+} from "@/utils/addressParameters";
 
 const highestMapNumber = 1023;
 const mapParameter = "map";
-const skipMenuKey = "skipMenu";
 
 function randomMapNumber(): number {
   return Math.floor(Math.random() * (highestMapNumber + 1));
 }
 
 function mapNumberFromAddress(): number {
-  const value = new URLSearchParams(location.search).get(mapParameter);
+  const value = readAddressParameter(mapParameter);
   return value === null ? randomMapNumber() : Number(value);
 }
 
@@ -18,18 +21,13 @@ function toMapNumber(value: number): number {
   return isUsable ? Math.min(value, highestMapNumber) : 0;
 }
 
-/** Lets the user restart the board, pick a map and skip the start menu. */
+/** Lets the user restart the board and pick a random map. */
 export class MapControls {
   private readonly input = getElement("map-number", HTMLInputElement);
-  private readonly skipMenu = getElement("skip-menu", HTMLInputElement);
 
   constructor(onRestart: () => void) {
     this.mapNumber = mapNumberFromAddress();
-    this.skipMenu.checked = localStorage.getItem(skipMenuKey) !== "false";
 
-    this.skipMenu.addEventListener("change", () => {
-      localStorage.setItem(skipMenuKey, this.skipMenu.checked.toString());
-    });
     this.input.addEventListener("change", () => {
       this.mapNumber = this.input.valueAsNumber;
       this.input.blur();
@@ -54,13 +52,6 @@ export class MapControls {
   private set mapNumber(value: number) {
     const mapNumber = toMapNumber(value);
     this.input.valueAsNumber = mapNumber;
-
-    const address = new URL(location.href);
-    address.searchParams.set(mapParameter, mapNumber.toString());
-    history.replaceState(null, "", address);
-  }
-
-  get startsInGame(): boolean {
-    return this.skipMenu.checked;
+    writeAddressParameter(mapParameter, mapNumber.toString());
   }
 }

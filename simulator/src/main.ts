@@ -1,5 +1,5 @@
 import { Mega2560 } from "@/emulator/mega2560";
-import { startPlayMode } from "@/emulator/startPlayMode";
+import { startMode } from "@/emulator/startMode";
 import type { ButtonName } from "@/emulator/wiring";
 import { isPublishedPage } from "@/environment";
 import {
@@ -13,6 +13,7 @@ import { DisplayCanvas } from "@/ui/displayCanvas";
 import { getElement } from "@/ui/element";
 import { FirmwareStatus } from "@/ui/firmwareStatus";
 import { MapControls } from "@/ui/mapControls";
+import { ModeControls } from "@/ui/modeControls";
 import { PerformancePanel } from "@/ui/performancePanel";
 import { SerialLog } from "@/ui/serialLog";
 
@@ -36,7 +37,7 @@ function restart(): void {
   board.onSerialLine = (line) => {
     serialLog.append(line);
   };
-  if (mapControls.startsInGame) startPlayMode(board);
+  startMode(board, modeControls.mode);
 
   machine = board;
   simulation = new Simulation(board, () => {
@@ -55,6 +56,7 @@ async function loadAndStart(): Promise<void> {
   }
 }
 
+const modeControls = new ModeControls(restart);
 const mapControls = new MapControls(restart);
 
 connectButtonPad(
