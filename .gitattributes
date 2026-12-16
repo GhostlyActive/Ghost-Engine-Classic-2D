@@ -1,0 +1,4 @@
+# Start scripts need the line endings of their system.
+*.sh       text eol=lf
+*.command  text eol=lf
+*.bat      text eol=crlf

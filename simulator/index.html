@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ghost Engine simulator</title>
+    <meta
+      name="description"
+      content="A 3D engine for the Arduino Mega 2560, running on an emulated board in the browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ghost Engine simulator" />
+    <meta
+      property="og:description"
+      content="A 3D engine for the Arduino Mega 2560, running on an emulated board in the browser."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/GhostlyActive/Ghost-Engine-Classic-2D/main/Media/Simulator.png"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/styles/tokens.css" />
+    <link rel="stylesheet" href="./src/styles/base.css" />
+    <link rel="stylesheet" href="./src/styles/layout.css" />
+    <link rel="stylesheet" href="./src/styles/performance.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <h1>Ghost Engine simulator</h1>
+      <p>
+        A 3D engine for the Arduino Mega 2560, running on an emulated board.
+        Walk around with W, A, S and D or the arrow keys.
+      </p>
+      <p id="firmware-status" class="secondary" role="status">
+        Loading the firmware…
+      </p>
+    </header>
+
+    <section id="build-failure" class="panel build-failure" role="alert" hidden>
+      <h2>Build failed</h2>
+      <pre id="build-output" tabindex="0"></pre>
+    </section>
+
+    <main class="page">
+      <section class="device" aria-label="Display and buttons">
+        <canvas
+          id="display"
+          class="display"
+          width="128"
+          height="128"
+          role="img"
+          aria-label="The emulated OLED with 128 by 128 pixels"
+        ></canvas>
+
+        <div id="button-pad" class="button-pad">
+          <button type="button" data-button="forward">
+            Forward <kbd>W</kbd>
+          </button>
+          <button type="button" data-button="left">Left <kbd>A</kbd></button>
+          <button type="button" data-button="backward">
+            Backward <kbd>S</kbd>
+          </button>
+          <button type="button" data-button="right">Right <kbd>D</kbd></button>
+          <button type="button" data-button="action1">
+            Action 1 <kbd>E</kbd>
+          </button>
+          <button type="button" data-button="action2">
+            Action 2 <kbd>Q</kbd>
+          </button>
+        </div>
+      </section>
+
+      <div class="panels">
+        <section class="panel" aria-labelledby="performance-title">
+          <h2 id="performance-title">Performance on the board</h2>
+
+          <p class="headline">
+            <strong id="frames-per-second">–</strong> frames per second
+          </p>
+
+          <div class="phase-bar" aria-hidden="true">
+            <span id="phase-world-bar" class="phase-world"></span>
+            <span id="phase-hud-bar" class="phase-hud"></span>
+            <span id="phase-input-bar" class="phase-input"></span>
+          </div>
+
+          <table class="figures">
+            <caption>
+              Time per frame
+            </caption>
+            <tbody>
+              <tr>
+                <th scope="row"><i class="swatch phase-world"></i>World</th>
+                <td id="phase-world-time">–</td>
+                <td id="phase-world-share">–</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <i class="swatch phase-hud"></i>Minimap and FPS
+                </th>
+                <td id="phase-hud-time">–</td>
+                <td id="phase-hud-share">–</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <i class="swatch phase-input"></i>Input and movement
+                </th>
+                <td id="phase-input-time">–</td>
+                <td id="phase-input-share">–</td>
+              </tr>
+              <tr class="total">
+                <th scope="row">Whole frame</th>
+                <td id="frame-time">–</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <dl class="facts">
+            <div>
+              <dt>Slowest frame in the last second</dt>
+              <dd id="slowest-frame">–</dd>
+            </div>
+            <div>
+              <dt>Pixels sent per frame</dt>
+              <dd id="pixels-per-frame">–</dd>
+            </div>
+            <div>
+              <dt>RAM never used since the start</dt>
+              <dd id="untouched-ram">–</dd>
+            </div>
+          </dl>
+          <p id="speed-notice" class="notice" hidden></p>
+        </section>
+
+        <section class="panel" aria-labelledby="map-title">
+          <h2 id="map-title">Map</h2>
+          <div class="map-controls">
+            <label for="map-number">Map number</label>
+            <input id="map-number" type="number" min="0" max="1023" step="1" />
+            <button id="random-map" type="button">Random map</button>
+            <button id="restart" type="button">Restart</button>
+          </div>
+          <label class="checkbox">
+            <input id="skip-menu" type="checkbox" />
+            Skip the menu and start PLAY
+          </label>
+        </section>
+
+        <section class="panel" aria-labelledby="serial-title">
+          <h2 id="serial-title">Serial monitor</h2>
+          <pre id="serial-log" class="serial-log" tabindex="0"></pre>
+        </section>
+      </div>
+    </main>
+
+    <footer class="page-footer">
+      <a href="https://github.com/GhostlyActive/Ghost-Engine-Classic-2D"
+        >Source code on GitHub</a
+      >
+      <a id="licenses" href="licenses.txt" hidden>Licenses</a>
+    </footer>
+  </body>
+</html>

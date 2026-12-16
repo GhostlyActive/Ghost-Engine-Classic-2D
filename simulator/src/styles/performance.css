@@ -1,0 +1,96 @@
+.headline {
+  color: var(--color-text-muted);
+}
+
+.headline strong {
+  margin-right: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-headline);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.phase-bar {
+  display: flex;
+  gap: var(--space-half);
+  height: var(--space-2);
+}
+
+.phase-bar span {
+  flex: 0 1 0;
+  border-radius: var(--radius-small);
+}
+
+.phase-world {
+  background: var(--color-phase-world);
+}
+
+.phase-hud {
+  background: var(--color-phase-hud);
+}
+
+.phase-input {
+  background: var(--color-phase-input);
+}
+
+.swatch {
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-right: var(--space-2);
+  border-radius: var(--radius-small);
+}
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.figures caption {
+  padding-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.figures th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.figures td {
+  width: var(--width-figure);
+  text-align: right;
+}
+
+.figures th,
+.figures td {
+  padding: var(--space-1) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures .total th,
+.figures .total td {
+  border-top: 1px solid var(--color-line);
+  font-weight: 600;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-1) 0;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notice {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}

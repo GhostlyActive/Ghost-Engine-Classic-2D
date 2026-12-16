@@ -1,0 +1,147 @@
+.page-header {
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--width-page);
+  margin: 0 auto var(--space-6);
+}
+
+.page-header .secondary {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.page-footer {
+  display: flex;
+  gap: var(--space-6);
+  max-width: var(--width-page);
+  margin: var(--space-8) auto 0;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, var(--width-display)) minmax(0, 1fr);
+  gap: var(--space-8);
+  max-width: var(--width-page);
+  margin: 0 auto;
+}
+
+.display {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-small);
+  background: var(--color-display);
+  image-rendering: pixelated;
+}
+
+.button-pad {
+  display: grid;
+  grid-template-areas:
+    ". forward . action1"
+    "left backward right action2";
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.button-pad button {
+  padding-inline: var(--space-1);
+  touch-action: none;
+  user-select: none;
+}
+
+.button-pad button.is-pressed {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button-pad button.is-pressed kbd {
+  color: inherit;
+}
+
+[data-button="forward"] {
+  grid-area: forward;
+}
+
+[data-button="left"] {
+  grid-area: left;
+}
+
+[data-button="backward"] {
+  grid-area: backward;
+}
+
+[data-button="right"] {
+  grid-area: right;
+}
+
+[data-button="action1"] {
+  grid-area: action1;
+}
+
+[data-button="action2"] {
+  grid-area: action2;
+}
+
+.panels {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+.build-failure {
+  max-width: var(--width-page);
+  margin: 0 auto var(--space-6);
+  border-color: var(--color-danger);
+}
+
+.build-failure pre {
+  max-height: var(--height-build-output);
+  overflow: auto;
+}
+
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.map-controls input {
+  width: var(--width-number-input);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checkbox input {
+  accent-color: var(--color-accent);
+}
+
+.serial-log {
+  height: var(--height-log);
+  overflow: auto;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 52rem) {
+  body {
+    padding: var(--space-4);
+  }
+
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
