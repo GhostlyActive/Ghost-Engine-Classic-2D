@@ -1,4 +1,9 @@
 #pragma once
+
+#include <Arduino.h>      // PI
+#include <stdint.h>
+
+
 /* ============================================================================
  *  Raycasting_Settings.h
  *
@@ -24,22 +29,36 @@
 
 
 // Live grid edited by Raycasting_Map_Editor, sampled by Raycasting_Engine.
-//   0 = empty, 1..N = wall ids (see Raycasting_Engine.cpp color switch)
-extern int worldMap[mapWidth][mapHeight];
+// The first index is the row, the second one the column.
+//   0 = empty, 1..4 = wall ids (see wall_color in Raycasting_Engine.cpp)
+// It starts with an example map. The outer cells always have to be walls.
+extern uint8_t worldMap[mapWidth][mapHeight];
 
 
-// Player state for the raycaster. Position is in fractional cell units;
-// (dirX, dirY) is the unit forward vector; (planeX, planeY) is the half
-// of the 2D camera plane perpendicular to the forward vector - its length
-// sets the FOV.
+/* ----- View and movement ------------------------------------------------- */
+
+// Half the width of the view at a distance of one cell. 0.66 gives a field of
+// view of about 66 degrees.
+constexpr float RAY_PLANE = 0.66f;
+
+// Speed while a hardware button is held, in cells and radians per second. It
+// does not depend on the frame rate.
+constexpr float RAY_MOVE_SPEED = 3.0f;
+constexpr float RAY_TURN_SPEED = 2.2f;
+
+// Step for a single keystroke in the Serial Monitor.
+constexpr float RAY_MOVE_STEP = 0.25f;
+constexpr float RAY_TURN_STEP = 0.2f;
+
+// Distance in cells that the player keeps from a wall.
+constexpr float RAY_WALL_DISTANCE = 0.2f;
+
+
+// Player state for the raycaster. The position is in cells. At an angle of PI
+// the player looks towards the top of the map, smaller angles turn right.
 struct Player
 {
-    double posX     = 12,   posY   = 12;     // spawn at map center
-    double dirX     = -1,   dirY   = 0;      // facing -X
-    double planeX   = 0,    planeY = 0.66;   // ~66 deg FOV
-
-    double moveSpeed = 0.25;
-    double rotSpeed  = 0.2;
+    float posX  = mapWidth  / 2 + 0.5f;     // row
+    float posY  = mapHeight / 2 + 0.5f;     // column
+    float angle = PI;
 };
-
-

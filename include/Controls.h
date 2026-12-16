@@ -12,6 +12,7 @@
  *      Polling style is up to the caller:
  *          btn_Bounce_X.fell()       -> single edge, "tap"
  *          btn_Bounce_X.read() == 0  -> currently held, "hold"
+ *          Btn_repeats(btn_Bounce_X) -> tap, then repeats while held
  *
  *    Serial Monitor keys (115200 baud):
  *        w = Forward         s = Backward
@@ -52,6 +53,10 @@ extern Bounce btn_Bounce_A2;
 /* ----- Setup + Serial bridge -------------------------------------------- */
 
 void Btn_setup();          // pinMode + pullups for all six buttons
+
+// Updates the button. True when it is pressed, and again and again while it
+// is held, like the keys of a computer keyboard.
+bool Btn_repeats(Bounce& button);
 
 void Serial_help();        // print the key map to the Serial Monitor
 void Serial_poll();        // drain Serial buffer -> set one-shot flags

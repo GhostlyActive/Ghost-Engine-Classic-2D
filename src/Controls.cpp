@@ -32,6 +32,25 @@ void Btn_setup()
 }
 
 
+bool Btn_repeats(Bounce& button)
+{
+    constexpr unsigned long first_delay = 350;
+    constexpr unsigned long interval    = 80;
+
+    static unsigned long last_step = 0;
+
+    button.update();
+    const unsigned long now = millis();
+    const bool is_due = button.read() == LOW &&
+                        button.currentDuration() >= first_delay &&
+                        now - last_step >= interval;
+
+    if (!button.fell() && !is_due) return false;
+    last_step = now;
+    return true;
+}
+
+
 /* ----- Serial Monitor bridge -------------------------------------------- */
 //
 // Each received character sets a one-shot flag. The game loop calls

@@ -1,191 +1,113 @@
 #include "Raycasting_Map_Editor.h"
 
-// 2d Map on OLED SCREEN which can be modified. 
-// outer borders are always 1. Player can change everything inside of this walls.
-// Color change by clicking on action button 
 
-void buildMapEditor::Load_Map_Editor(Adafruit_SSD1351& tft){
-
-  tft.fillScreen(BLACK);
-
-  //border of the map gets the value 1
-  for(int i = 0; i < size_x; i++){
-
-    worldMap[0][i] = 1;
-    worldMap[size_x-1][i] = 1;
-    worldMap[i][0] = 1;
-    worldMap[i][size_y-1] = 1;
-
-        // setup Pinmodes for controll
-      Btn_setup();
-  }
-
-  for(;;)
-  {
-    // Serial monitor input (parallel to hardware buttons).
-    Serial_poll();
-
-    //target cross is moveable around matrix. and screening alle elements with chosen color
-
-    tft.drawFastVLine(position_x*5.5,0,SCREEN_HEIGHT,WHITE);
-    tft.drawFastHLine(0,position_y*5.5,SCREEN_WIDTH,WHITE);
-
-    for(int x = 0; x<size_x;x++)
-    {
-      for(int y = 0; y<size_y;y++)
-      {
-
-        if(worldMap[y][x] == 0)
-        {
-
-          tft.fillRect(x*5.5,y*5.5,3,3,BLACK);
-
-        }
-
-        if(worldMap[y][x] == 1)
-        {
-
-          tft.fillRect(x*5.5,y*5.5,3,3,WHITE);
-
-        }
-
-        if(worldMap[y][x] == 2)
-        {
-
-          tft.fillRect(x*5.5,y*5.5,3,3,BLUE);
-
-        }
-
-        if(worldMap[y][x] == 3)
-        {
-
-          tft.fillRect(x*5.5,y*5.5,3,3,GREEN);
-
-        }
-
-        if(worldMap[y][x] == 4)
-        {
-
-          tft.fillRect(x*5.5,y*5.5,3,3,RED);
-
-        }
-
-      }
-    }
-
-        // ----- Controls -----
-        // action_2 (start)
-        // up
-        // down
-        // left
-        // right
-        // action_1 (select)
+/* ============================================================================
+ *  Raycasting_Map_Editor.cpp
+ *
+ *  Only draws what has changed. Drawing the whole map takes so long that
+ *  short button presses would get lost in the meantime.
+ * ============================================================================ */
 
 
-        //start game and engine
-        // button action_2
-        btn_Bounce_A2.update();
-		    if(btn_Bounce_A2.fell() || Serial_A2())
-        {
+namespace {
 
-          if(worldMap[position_y][position_x] == 0)
-          {
+constexpr int      CELL_SIZE     = 3;
+constexpr uint16_t CURSOR_LINES  = 0x528A;     // dark gray
 
-            //Player position and abilities
-            Player p;
-            p.posX = position_y;
-            p.posY = position_x;
-            Load_Ray_Engine(tft, p);
-          }
-        }
+// The cells are 5.5 pixels apart, so that all 24 of them fit on the display.
+constexpr int cell_position(int index)
+{
+    return index * 11 / 2;
+}
 
-        // go up
-        btn_Bounce_F.update();
-		    if(btn_Bounce_F.fell() || Serial_F())
-        {
-
-          tft.fillScreen(BLACK);
-
-          if(position_y > 1)
-          {
-            position_y--;
-          }
-
-        }
-
-        // go down
-        btn_Bounce_B.update();
-		    if(btn_Bounce_B.fell() || Serial_B())
-        {
-
-          tft.fillScreen(BLACK);
-
-          if(position_y < size_y-2)
-          {
-            position_y++;
-          }
-        }
-
-        // go left
-        btn_Bounce_L.update();
-		    if(btn_Bounce_L.fell() || Serial_L())
-        {
-
-          tft.fillScreen(BLACK);
-
-          if(position_x > 1)
-          {
-
-           position_x--;
-
-          }
-        }
+}  // namespace
 
 
-        // go right
-        btn_Bounce_R.update();
-		    if(btn_Bounce_R.fell() || Serial_R())
-        {
+void buildMapEditor::draw_wall(Adafruit_SSD1351& tft, int row, int column) const
+{
+    const uint8_t wall = worldMap[row][column];
+    if (wall == 0) return;
 
-          tft.fillScreen(BLACK);
-
-          if(position_x < size_x-2){
-
-          position_x++;
-
-          }
-        }
-
-      // Button Action_1
-      btn_Bounce_A1.update();
-		  if(btn_Bounce_A1.fell() || Serial_A1())
-      {
-        // change color when pushed
-        switch (worldMap[position_y][position_x])
-        {
-
-          case 0:
-          worldMap[position_y][position_x] = 2;
-            break;
-
-          case 2:
-          worldMap[position_y][position_x]= 3;
-          break;
-
-          case 3:
-          worldMap[position_y][position_x] = 4;
-          break;
-
-          case 4:
-          worldMap[position_y][position_x] = 0;
-          break;
-
-          default: 
-          worldMap[position_y][position_x] = 0;
-          break;
-        }
-      }
-  }
+    tft.fillRect(cell_position(column), cell_position(row), CELL_SIZE, CELL_SIZE, wall_color(wall));
 }
 
 
+// Frame around the cursor cell and two lines that lead to it.
+void buildMapEditor::draw_cursor(Adafruit_SSD1351& tft, bool is_visible) const
+{
+    const int      x     = cell_position(column_);
+    const int      y     = cell_position(row_);
+    const uint16_t lines = is_visible ? CURSOR_LINES : BLACK;
+    const uint16_t frame = is_visible ? WHITE : BLACK;
+
+    tft.drawFastVLine(x + CELL_SIZE / 2, 0, SCREEN_HEIGHT, lines);
+    tft.drawFastHLine(0, y + CELL_SIZE / 2, SCREEN_WIDTH, lines);
+    tft.drawRect(x - 1, y - 1, CELL_SIZE + 2, CELL_SIZE + 2, frame);
+
+    // The lines have crossed the walls in this row and column.
+    for (int i = 0; i < mapWidth; ++i)
+    {
+        draw_wall(tft, i, column_);
+        draw_wall(tft, row_, i);
+    }
+}
+
+
+void buildMapEditor::move_cursor(Adafruit_SSD1351& tft, int rows, int columns)
+{
+    draw_cursor(tft, false);
+    row_    = constrain(row_    + rows,    1, mapWidth  - 2);
+    column_ = constrain(column_ + columns, 1, mapHeight - 2);
+    draw_cursor(tft, true);
+}
+
+
+void buildMapEditor::change_cell(Adafruit_SSD1351& tft)
+{
+    uint8_t& cell = worldMap[row_][column_];
+    switch (cell)
+    {
+        case 0:  cell = 2; break;
+        case 2:  cell = 3; break;
+        case 3:  cell = 4; break;
+        default: cell = 0; break;
+    }
+
+    tft.fillRect(cell_position(column_), cell_position(row_), CELL_SIZE, CELL_SIZE, BLACK);
+    draw_cursor(tft, true);
+}
+
+
+void buildMapEditor::Load_Map_Editor(Adafruit_SSD1351& tft)
+{
+    Btn_setup();
+    tft.fillScreen(BLACK);
+
+    for (int row = 0; row < mapWidth; ++row)
+        for (int column = 0; column < mapHeight; ++column)
+            draw_wall(tft, row, column);
+    draw_cursor(tft, true);
+
+    for (;;)
+    {
+        Serial_poll();
+
+        if (Btn_repeats(btn_Bounce_F) || Serial_F()) move_cursor(tft, -1, 0);
+        if (Btn_repeats(btn_Bounce_B) || Serial_B()) move_cursor(tft, 1, 0);
+        if (Btn_repeats(btn_Bounce_L) || Serial_L()) move_cursor(tft, 0, -1);
+        if (Btn_repeats(btn_Bounce_R) || Serial_R()) move_cursor(tft, 0, 1);
+
+        btn_Bounce_A1.update();
+        if (btn_Bounce_A1.fell() || Serial_A1()) change_cell(tft);
+
+        btn_Bounce_A2.update();
+        const bool starts = btn_Bounce_A2.fell() || Serial_A2();
+        if (starts && worldMap[row_][column_] == 0)
+        {
+            Player p;
+            p.posX = row_    + 0.5f;
+            p.posY = column_ + 0.5f;
+            Load_Ray_Engine(tft, p);
+        }
+    }
+}
