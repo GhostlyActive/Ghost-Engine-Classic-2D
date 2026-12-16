@@ -263,6 +263,5 @@ void Load_Ray_Engine(Adafruit_SSD1351& tft, Player p)
         p.planeX = p.planeX*cos(p.rotSpeed) - p.planeY*sin(p.rotSpeed);
         p.planeY = oldXPlane*sin(p.rotSpeed) + p.planeY*cos(p.rotSpeed);   
     }
-      //exit(0); //exit the loop
  }
 }

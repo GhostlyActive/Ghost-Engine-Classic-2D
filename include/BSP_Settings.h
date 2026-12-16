@@ -37,9 +37,9 @@ constexpr int screenHeight = 128;
 constexpr int map_Size = 600;
 
 // Number of recursive BSP splits. The number of leaf sectors is 2^iteration.
-//   iteration = 6  ->  64 sectors  ->  ~3 KB tree on AVR (fits in 8 KB SRAM).
-//   iteration = 7  ->  128 sectors -> tight but doable.
-//   iteration = 8  ->  256 sectors -> only with the slim 13-byte Container.
+//   iteration = 6  ->  64 sectors   ->  3.5 KB for the tree and the sector list.
+//   iteration = 7  ->  128 sectors  ->  7 KB. Does not fit, because 2.3 KB of
+//                                       the 8 KB SRAM are static data.
 constexpr int iteration = 6;
 
 
@@ -69,7 +69,7 @@ constexpr float NEAR_PLANE_DEPTH = 1.0f;
 
 // RGB565 colors. Tweak to taste. These defaults mimic a dusk Doom palette.
 constexpr uint16_t SKY_COLOR   = 0x29C7;   // soft slate blue-gray
-constexpr uint16_t FLOOR_COLOR = 0x4208;   // muted dark brown
+constexpr uint16_t FLOOR_COLOR = 0x4208;   // dark gray
 
 
 /* ---- HUD overlays ---- */

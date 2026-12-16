@@ -8,10 +8,10 @@
  * ============================================================================ */
 
 
-// OLED resolution. BSP_Settings.h defines the same two macros with the
-// same values; if a TU includes both headers the preprocessor sees identical
-// `#define`s and stays quiet. Kept duplicated so the raycaster path is
-// self-contained (Raycasting_Engine.cpp does not include BSP_Settings.h).
+// OLED resolution. Defined here as well, so the raycaster path does not depend
+// on BSP_Settings.h. A file that needs both headers has to include
+// BSP_Settings.h first, otherwise these macros replace the names of its
+// constants and the build fails.
 #ifndef screenWidth
 #define screenWidth   128
 #endif

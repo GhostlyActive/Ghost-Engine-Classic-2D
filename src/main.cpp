@@ -12,7 +12,7 @@
  *          -> Game_start(tft)                (PLAY)
  *          -> buildMapEditor.Load_Map_Editor (RAYCAST)
  *
- *  Both ShowMenu and Game_loop are infinite for-loops, so loop() never runs.
+ *  Menu::show and Game_loop are both infinite loops, so loop() never runs.
  * ============================================================================ */
 
 
@@ -33,8 +33,8 @@ void setup()
     // Must match monitor_speed in platformio.ini.
     Serial.begin(115200);
 
-    // Seed the RNG from a floating analog pin so every boot picks a
-    // different BSP layout and wall pattern.
+    // Seed the RNG from a floating analog pin so every boot gets a
+    // different wall pattern.
     randomSeed(analogRead(A0));
 
     Serial_help();
@@ -45,5 +45,5 @@ void setup()
 
 void loop()
 {
-    // Unreachable: ShowMenu / Game_loop never return.
+    // Unreachable: Menu::show and Game_loop never return.
 }

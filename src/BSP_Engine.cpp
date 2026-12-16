@@ -343,7 +343,7 @@ void FillSegment(float dist_1, float dist_2,
 }
 
 
-/* ----- 6b) DrawSegment --------------------------------------------------
+/* ----- 5b) DrawSegment --------------------------------------------------
  *
  * Projects a wall edge (two world points) into screen space and hands the
  * result to FillSegment. The pipeline:

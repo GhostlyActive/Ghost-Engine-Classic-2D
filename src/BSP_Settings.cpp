@@ -3,9 +3,6 @@
 
 /* ============================================================================
  *  BSP_Settings.cpp - storage for the per-column run-time buffers.
- *
- *  The BSP depth (`iteration`) is now a compile-time `static constexpr`
- *  in BSP_Settings.h, so no definition is needed here.
  * ============================================================================ */
 
 
