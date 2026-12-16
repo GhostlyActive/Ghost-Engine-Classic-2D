@@ -18,6 +18,7 @@
 <rect x="214" y="381.5" width="46.5" height="46.5" fill="#d9534a"/>
 <rect x="307" y="242" width="46.5" height="46.5" fill="#3d7fd0"/>
 <path d="M28 56v372M28 56h372M74.5 56v372M28 102.5h372M121 56v372M28 149h372M167.5 56v372M28 195.5h372M214 56v372M28 242h372M260.5 56v372M28 288.5h372M307 56v372M28 335h372M353.5 56v372M28 381.5h372M400 56v372M28 428h372" stroke="#2c3541" fill="none"/>
+<rect x="29.5" y="57.5" width="369" height="369" fill="none" stroke="#8b8f94" stroke-width="3"/>
 <g clip-path="url(#c1)"><path d="M190.44 404.44L-474.49 -153.5L855.37 -153.5Z" fill="#f2c744" fill-opacity="0.07" stroke="#f2c744" stroke-opacity="0.6"/></g>
 <text x="144.25" y="364.25" font-size="17" fill="#0e1116" text-anchor="middle" font-weight="700">A</text>
 <text x="144.25" y="271.25" font-size="17" fill="#0e1116" text-anchor="middle" font-weight="700">B</text>
@@ -63,7 +64,7 @@
 <rect x="590.78" y="56" width="5.81" height="154.03" fill="#29393a"/>
 <rect x="596.59" y="56" width="23.25" height="168.56" fill="#29393a"/>
 <rect x="619.84" y="56" width="49.41" height="171.47" fill="#29393a"/>
-<rect x="669.25" y="56" width="61.03" height="186" fill="#29393a"/>
+<rect x="669.25" y="56" width="61.03" height="180.19" fill="#29393a"/>
 <rect x="730.28" y="56" width="26.16" height="174.38" fill="#29393a"/>
 <rect x="756.44" y="56" width="23.25" height="171.47" fill="#29393a"/>
 <rect x="779.69" y="56" width="26.16" height="168.56" fill="#29393a"/>
@@ -100,7 +101,7 @@
 <rect x="596.59" y="259.44" width="20.34" height="168.56" fill="#424142"/>
 <rect x="616.94" y="256.53" width="5.81" height="171.47" fill="#424142"/>
 <rect x="622.75" y="253.62" width="46.5" height="174.38" fill="#424142"/>
-<rect x="669.25" y="242" width="61.03" height="186" fill="#424142"/>
+<rect x="669.25" y="247.81" width="61.03" height="180.19" fill="#424142"/>
 <rect x="730.28" y="250.72" width="11.62" height="177.28" fill="#424142"/>
 <rect x="741.91" y="253.62" width="26.16" height="174.38" fill="#424142"/>
 <rect x="768.06" y="256.53" width="23.25" height="171.47" fill="#424142"/>
@@ -111,6 +112,7 @@
 <rect x="817.47" y="343.72" width="5.81" height="84.28" fill="#424142"/>
 <rect x="823.28" y="346.62" width="5.81" height="81.38" fill="#424142"/>
 <rect x="829.09" y="349.53" width="2.91" height="78.47" fill="#424142"/>
+<rect x="669.25" y="236.19" width="61.03" height="11.62" fill="#8b8f94"/>
 <rect x="805.84" y="149" width="2.91" height="186" fill="#d9534a"/>
 <rect x="808.75" y="146.09" width="2.91" height="191.81" fill="#d9534a"/>
 <rect x="811.66" y="143.19" width="2.91" height="194.72" fill="#d9534a"/>

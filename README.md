@@ -13,9 +13,20 @@ The project contains two separate renderers, each built around the technique of 
 - **Raycasting**, as in *Wolfenstein 3D* (1992)
 - **Binary space partitioning (BSP)**, as in *Doom* (1993)
 
-Both can be started from the menu on the device.
+Both can be started from the menu.
 
-[How it works](#how-it-works) · [Build it yourself](#build-it-yourself) · [Controls](#controls) · [Settings](#settings) · [Code overview](#code-overview) · [Videos and background](#videos-and-background)
+[Two ways to run it](#two-ways-to-run-it) · [How it works](#how-it-works) · [Changing the code](#changing-the-code) · [Controls](#controls) · [Settings](#settings) · [Code overview](#code-overview) · [Videos and background](#videos-and-background)
+
+
+## Two ways to run it
+
+You can run the project without any hardware in the simulator, or build it with an Arduino and a display. Both ways use exactly the same firmware.
+
+|                  | [Simulator](#option-1-simulator)                                                                               | [Arduino and OLED](#option-2-arduino-and-oled)       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **You need**     | Only a browser                                                                                                 | Arduino Mega 2560, SSD1351 OLED, buttons if you like |
+| **How to start** | **[Open it online](https://ghostlyactive.github.io/Ghost-Engine-Classic-2D/)**, or run it on your own computer | Connect the display and upload the firmware          |
+| **Good for**     | Trying it out, changing the code, measuring the speed                                                          | Seeing it on the real display                        |
 
 
 ## How it works
@@ -68,7 +79,7 @@ When the game starts, the map is cut in half. Both halves are cut in half again,
   <img src="Media/Diagram_BSP_Cuts.svg" alt="Five stages of the map with 1, 2, 4, 8 and 64 sectors. Below each stage is the matching binary tree.">
 </p>
 
-Doom places its cuts along the walls of a level. Here they always go through the middle, which is simpler and makes all sectors the same size. About one in five sectors is then filled with a wall in a random color, so the map looks different after every restart.
+Doom places its cuts along the walls of a level. Here they always go through the middle, which is simpler and makes all sectors the same size. About one in five sectors is then filled with a wall in a random color, so the map looks different after every restart. A layout that would lock the player in is thrown away and drawn again.
 
 #### Drawing from near to far
 
@@ -77,10 +88,10 @@ For each frame the engine walks through the tree, beginning with the first cut. 
 Each column is filled only once per frame. When a wall has taken a column, everything that follows is behind it and skips that column.
 
 <p align="center">
-  <img src="Media/Diagram_BSP_Order.svg" alt="Left: the 64 sectors numbered in the order they are visited, starting with the player's half of the map. Right: the picture after sector 4, 17, 33 and 64.">
+  <img src="Media/Diagram_BSP_Order.svg" alt="Left: the 64 sectors numbered in the order they are visited, starting with the player's half of the map. Right: the picture after sector 4, 17 and 33, and the finished picture.">
 </p>
 
-The thick yellow line is the first cut. The 32 sectors on the player's side come first, then the other half. Wall 21 shows why this saves work: it stands behind wall 17, finds all of its columns taken, and is not drawn at all.
+The thick yellow line is the first cut. The 32 sectors on the player's side come first, then the other half. Wall 21 shows why this saves work: it stands behind wall 17, finds all of its columns taken, and is not drawn at all. The gray walls around the map come last and fill the columns that are still free.
 
 #### Placing a wall on the screen
 
@@ -111,10 +122,12 @@ The display is connected over SPI, a serial bus. Even at 8 MHz, the highest spee
 | Different color                  | The column is drawn again              |
 
 <p align="center">
-  <img src="Media/Diagram_Changed_Pixels.svg" alt="Two pictures in a row and the pixels that were sent to get from the first to the second: 2,965 of 16,384.">
+  <img src="Media/Diagram_Changed_Pixels.svg" alt="Two pictures in a row and the pixels that were sent to get from the first to the second: 3,316 of 16,384.">
 </p>
 
-The example shows a view with many walls. On average, turning by one step sends about 1,100 pixels and walking one step about 200. These numbers come from running the BSP renderer on a PC and counting the pixels it sends. The frame counter and the minimap are drawn again in every frame, which adds about 1,600. With both turned on, the engine runs at 18 frames per second in the photo at the top.
+The example shows a view with many walls. On average, turning sends about 1,000 pixels per frame and walking about 140. If the player stands still, almost nothing is sent.
+
+The frame counter and the minimap have their own area, which the walls leave out. The map is drawn once, and after that only the marker of the player moves. Depending on the view, the engine reaches about 25 to 60 frames per second. All of these numbers were measured in the [simulator](#option-1-simulator).
 
 
 ### Fitting into 8 KB
@@ -127,13 +140,43 @@ This is how the 8,192 bytes of RAM are used while the BSP renderer is running:
 | List of the 64 sectors                |        1,090 |
 | Map of the raycaster, 24×24 cells     |        1,152 |
 | Column buffers                        |          640 |
-| Arduino core, libraries and the rest  |    about 530 |
-| Free for the stack                    |  about 2,360 |
+| Arduino core, libraries and the rest  |    about 550 |
+| Free for the stack                    |  about 2,340 |
 
-A tree node takes up 17 bytes. A seventh round of cuts would need more than 9 KB in total, so 64 sectors are the limit on this board.
+The stack uses up to about 1,000 bytes of the free part. A tree node takes up 17 bytes. A seventh round of cuts would need more than 9 KB in total, so 64 sectors are the limit on this board.
 
 
-## Build it yourself
+## Option 1: Simulator
+
+No Arduino, no display and no cables are needed. The simulator runs the compiled firmware on an emulated Arduino Mega in the browser. It is the same program that runs on the board, so the picture and the speed are the same as well.
+
+<p align="center">
+  <img src="Media/Simulator.png" alt="The simulator with the emulated display and its buttons on the left, and the frame rate, the time per frame and the map number on the right">
+</p>
+
+**Online:** [open the simulator](https://ghostlyactive.github.io/Ghost-Engine-Classic-2D/). Nothing has to be installed.
+
+**On your own computer:** this is the way to go if you want to change the code. Clone this repository, install [PlatformIO](https://platformio.org/install) and [Bun](https://bun.sh), and start the script for your system. It builds the firmware and opens the simulator in the browser.
+
+| System  | Start                                          |
+| ------- | ---------------------------------------------- |
+| Windows | Double-click `simulator/start-windows.bat`     |
+| macOS   | Double-click `simulator/start-mac.command`     |
+| Linux   | Run `./simulator/start-linux.sh` in a terminal |
+
+The first start takes a few minutes, because PlatformIO downloads the compiler and the libraries.
+
+The panel next to the display shows how long the board needs for a frame, what it spends the time on, and how much RAM is left. The map number selects a random map, so a change can be tested on the same map again.
+
+<p align="center">
+  <img src="Media/Simulator_Comparison.jpeg" width="640" alt="Photo of the display next to the same scene in the simulator. Both show the same walls and 18 frames per second."><br>
+  <sub>The same map and position on the display and in the simulator, with the firmware from the day of the photo</sub>
+</p>
+
+Every clock cycle of the processor is counted, including the transfer to the display. Only the colors look different, because the simulator does not imitate the tint of the OLED. The processor is emulated with [avr8js](https://github.com/wokwi/avr8js).
+
+
+## Option 2: Arduino and OLED
 
 You need an Arduino Mega 2560 and a 1.5" RGB OLED (128×128 pixels, SSD1351 driver, SPI). Six push buttons are optional, because the engine can also be controlled from the keyboard.
 
@@ -148,21 +191,31 @@ You need an Arduino Mega 2560 and a 1.5" RGB OLED (128×128 pixels, SSD1351 driv
 
 Each button connects its pin to GND. The internal pull-up resistors are switched on, so no extra resistors are needed. The pins are listed under [Controls](#controls).
 
-The project is built with [PlatformIO](https://platformio.org/install), either in VS Code or on the command line. Get the code first:
+Install [PlatformIO](https://platformio.org/install), either as an extension for VS Code or on the command line. Connect the board over USB, then build and upload the firmware:
 
 ```bash
 git clone https://github.com/GhostlyActive/Ghost-Engine-Classic-2D.git
 cd Ghost-Engine-Classic-2D
-```
-
-In [`platformio.ini`](platformio.ini), `upload_port` and `monitor_port` are set to the port on my computer. Change them to yours, or delete both lines and PlatformIO will look for the board itself. Then compile and upload:
-
-```bash
 pio run -t upload
-pio device monitor
 ```
 
-The libraries (Adafruit GFX, Adafruit SSD1351 and Bounce2) are downloaded during the first build.
+PlatformIO finds the board by itself. To control the engine from the keyboard, open the serial monitor with `pio device monitor`.
+
+
+## Changing the code
+
+Start the simulator [on your own computer](#option-1-simulator). It watches the source code, so changes show up by themselves and nothing has to be restarted:
+
+1. Open a file in `src` or `include`, for example [`include/BSP_Settings.h`](include/BSP_Settings.h).
+2. Change something, for example `WALL_DENSITY_PERCENT` from 22 to 40.
+3. Save the file. After about two seconds, the page runs the new version on the same map, now with almost twice as many walls.
+4. If the code has an error, the message of the compiler appears on the page. The last working version keeps running until the error is fixed.
+5. To see if a change makes the engine faster, compare the time per frame on the same map number before and after.
+6. When everything works, upload it to the board with `pio run -t upload`, if you have one.
+
+The pins of the display and the buttons are also listed in [`simulator/src/emulator/wiring.ts`](simulator/src/emulator/wiring.ts). If you change them in `include`, change them there too.
+
+The online version is updated automatically after every push to `main`, as long as the build and all tests succeed.
 
 
 ## Controls
@@ -213,6 +266,7 @@ The field of view is part of `View` in [`include/BSP_Engine.h`](include/BSP_Engi
 | [`src/Raycasting_Map_Editor.cpp`](src/Raycasting_Map_Editor.cpp) | Map editor for the raycaster                         |
 | [`src/Controls.cpp`](src/Controls.cpp)                           | Buttons and keyboard input                           |
 | [`include/Display_Driver.h`](include/Display_Driver.h)           | Display pins and colors                              |
+| [`simulator/`](simulator)                                        | Simulator for the browser                            |
 
 A good starting point is `Game_loop` in [`src/Game.cpp`](src/Game.cpp). It shows one complete frame, from drawing the walls to reading the buttons.
 

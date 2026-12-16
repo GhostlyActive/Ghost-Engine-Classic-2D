@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" width="860" height="470" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <title id="t">Drawing order</title>
-<desc id="d">Left: the map with all 64 sectors numbered in the order the engine visits them. The half with the player comes first. Right: four intermediate pictures after sector 4, 17, 33 and 64.</desc>
+<desc id="d">Left: the map with all 64 sectors numbered in the order the engine visits them. The half with the player comes first. Right: the picture after sector 4, 17 and 33, and the finished picture.</desc>
 <rect width="860" height="470" rx="8" fill="#0e1116"/>
 <text x="28" y="38" font-size="15" fill="#d7dde5" font-weight="600">Sectors in the order they are visited</text>
 <text x="460" y="38" font-size="15" fill="#d7dde5" font-weight="600">The picture fills up from near to far</text>
@@ -18,6 +18,7 @@
 <rect x="214" y="381.5" width="46.5" height="46.5" fill="#d9534a"/>
 <rect x="307" y="242" width="46.5" height="46.5" fill="#3d7fd0"/>
 <path d="M28 56v372M28 56h372M74.5 56v372M28 102.5h372M121 56v372M28 149h372M167.5 56v372M28 195.5h372M214 56v372M28 242h372M260.5 56v372M28 288.5h372M307 56v372M28 335h372M353.5 56v372M28 381.5h372M400 56v372M28 428h372" stroke="#2c3541" fill="none"/>
+<rect x="29.5" y="57.5" width="369" height="369" fill="none" stroke="#8b8f94" stroke-width="3"/>
 <g clip-path="url(#c4)"><path d="M190.44 404.44L-474.49 -153.5L855.37 -153.5Z" fill="#f2c744" fill-opacity="0.07" stroke="#f2c744" stroke-opacity="0.6"/></g>
 <text x="51.25" y="84.25" font-size="14" fill="#d7dde5" text-anchor="middle">32</text>
 <text x="51.25" y="130.75" font-size="14" fill="#d7dde5" text-anchor="middle">31</text>
@@ -427,7 +428,7 @@
 <rect x="724.36" y="262" width="2.59" height="68.73" fill="#29393a"/>
 <rect x="726.95" y="262" width="10.38" height="75.22" fill="#29393a"/>
 <rect x="737.33" y="262" width="22.05" height="76.52" fill="#29393a"/>
-<rect x="759.38" y="262" width="27.23" height="83" fill="#29393a"/>
+<rect x="759.38" y="262" width="27.23" height="80.41" fill="#29393a"/>
 <rect x="786.61" y="262" width="11.67" height="77.81" fill="#29393a"/>
 <rect x="798.28" y="262" width="10.38" height="76.52" fill="#29393a"/>
 <rect x="808.66" y="262" width="11.67" height="75.22" fill="#29393a"/>
@@ -464,7 +465,7 @@
 <rect x="726.95" y="352.78" width="9.08" height="75.22" fill="#424142"/>
 <rect x="736.03" y="351.48" width="2.59" height="76.52" fill="#424142"/>
 <rect x="738.62" y="350.19" width="20.75" height="77.81" fill="#424142"/>
-<rect x="759.38" y="345" width="27.23" height="83" fill="#424142"/>
+<rect x="759.38" y="347.59" width="27.23" height="80.41" fill="#424142"/>
 <rect x="786.61" y="348.89" width="5.19" height="79.11" fill="#424142"/>
 <rect x="791.8" y="350.19" width="11.67" height="77.81" fill="#424142"/>
 <rect x="803.47" y="351.48" width="10.38" height="76.52" fill="#424142"/>
@@ -475,6 +476,7 @@
 <rect x="825.52" y="390.39" width="2.59" height="37.61" fill="#424142"/>
 <rect x="828.11" y="391.69" width="2.59" height="36.31" fill="#424142"/>
 <rect x="830.7" y="392.98" width="1.3" height="35.02" fill="#424142"/>
+<rect x="759.38" y="342.41" width="27.23" height="5.19" fill="#8b8f94"/>
 <rect x="820.33" y="303.5" width="1.3" height="83" fill="#d9534a"/>
 <rect x="821.62" y="302.2" width="1.3" height="85.59" fill="#d9534a"/>
 <rect x="822.92" y="300.91" width="1.3" height="86.89" fill="#d9534a"/>
@@ -523,5 +525,5 @@
 <rect x="725.66" y="330.73" width="1.3" height="27.23" fill="#dfae2b"/>
 </g>
 <rect x="666" y="262" width="166" height="166" fill="none" stroke="#2c3541"/>
-<text x="749" y="446" font-size="13" fill="#93a0ae" text-anchor="middle">after sector 64</text>
+<text x="749" y="446" font-size="13" fill="#93a0ae" text-anchor="middle">finished picture</text>
 </svg>
