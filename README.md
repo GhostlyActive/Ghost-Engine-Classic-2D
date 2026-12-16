@@ -1,287 +1,238 @@
-# Ghost-Engine-Classic-2D
+# Ghost Engine Classic 2D
 
-A pseudo-3D rendering engine for a 128×128 RGB OLED on an Arduino Mega 2560,
-combining two early-90s techniques:
+A first-person 3D engine in the style of the early 90s. It runs on an Arduino Mega 2560 and draws on a 128×128 pixel OLED.
 
-- **Raycasting** (per-column distance scan, *Wolfenstein 3D*, 1992)
-- **Binary Space Partitioning** (front-to-back tree traversal, *Doom*, 1993)
+<p align="center">
+  <img src="Media/Game_update_2026.jpeg" width="600" alt="The engine on the OLED: colored walls in perspective, a frame counter in the top left corner and a minimap in the top right corner">
+</p>
 
-The whole pipeline runs on an ATmega2560 with 8 KB of SRAM.
+The player walks through a 3D view that is calculated from a flat 2D map. The board has a 16 MHz processor, 8 KB of RAM and no graphics hardware. A full picture would take up 32 KB, four times as much as there is, so the Arduino can never hold a finished frame in memory. It works out the picture column by column and sends each column straight to the display.
 
-> Originally my Bachelor thesis on an Arduino Uno. The code now targets a
-> Mega 2560 for headroom, but the algorithms are unchanged.
+The project contains two separate renderers, each built around the technique of a classic game:
 
-[Engine + game on OLED](https://www.youtube.com/watch?v=XWTsxJl02wU) ·
-[Engine on LED matrix](https://www.youtube.com/watch?v=WRVSrZ5XRVQ)
+- **Raycasting**, as in *Wolfenstein 3D* (1992)
+- **Binary space partitioning (BSP)**, as in *Doom* (1993)
+
+Both can be started from the menu on the device.
+
+[How it works](#how-it-works) · [Build it yourself](#build-it-yourself) · [Controls](#controls) · [Settings](#settings) · [Code overview](#code-overview) · [Videos and background](#videos-and-background)
 
 
-## Hardware & build
+## How it works
 
-| Part           | Wiring                                       |
-| -------------- | -------------------------------------------- |
-| MCU            | Arduino Mega 2560 (16 MHz, 8 KB SRAM)        |
-| Display        | 1.5" SSD1351 RGB OLED, 128×128, hardware SPI |
-| SCLK / MOSI    | 52 / 51                                      |
-| DC / CS / RST  | 9 / 10 / 8                                   |
-| Buttons        | F=2, B=3, L=4, R=5, A1=6, A2=7               |
+### From the map to the screen
 
-```bash
-pio run                  # compile
-pio run -t upload        # flash
-pio device monitor       # serial @ 115200
+The world is a flat map, like a floor plan. There are no 3D models in the code.
+
+<p align="center">
+  <img src="Media/Diagram_Map_To_Screen.svg" alt="Left: a map from above with the player and six walls marked A to F. Right: the picture the engine draws from this position, with the same walls marked.">
+</p>
+
+All walls have the same height, and the player cannot look up or down. Each of the 128 screen columns therefore shows one wall at most, and that wall can be drawn as a single vertical line. A close wall gives a tall line, a distant wall a short one. Side by side, the lines look like a room.
+
+So the engine needs to know two things for every column: which wall is visible there, and how far away it is. The two renderers find the answer in different ways.
+
+
+### Raycasting: one ray per column
+
+The raycaster sends one ray into the map for each screen column. The ray moves from grid cell to grid cell until it hits a wall. The distance, measured in cells, sets the height of the line:
+
+```
+height = 256 / distance
 ```
 
-Built with C++17 on AVR-GCC. Adafruit GFX, the SSD1351 driver and Bounce2
-are pulled in via `lib_deps` in [`platformio.ini`](platformio.ini) — no
-vendored library copies in the repo.
+<p align="center">
+  <img src="Media/Diagram_Raycasting.svg" alt="Left: rays leave the player and stop at the first wall they hit. Right: the matching columns in the finished picture. The shortest ray belongs to the tallest line.">
+</p>
+
+The wall at A is 3.5 cells away and gets a line of 73 pixels. The wall at B is 17.5 cells away and gets only 14.
+
+The distance is measured straight ahead, at a right angle to the screen. With the full length of the ray, flat walls would look curved, as if seen through a fisheye lens.
+
+<p align="center">
+  <img src="Media/Scene.png" width="245" alt="The raycaster running on the OLED">
+  <img src="Media/Wolfenstein%203D.jpeg" width="461" alt="Screenshot of Wolfenstein 3D"><br>
+  <sub>The raycaster on the OLED, and Wolfenstein 3D for comparison</sub>
+</p>
+
+
+### BSP: one wall after another
+
+The BSP renderer works the other way round. It takes one wall at a time and calculates which columns it covers. This only gives a correct picture if near walls win over distant ones, so the order matters. Sorting all walls by distance in every frame would be slow. A BSP tree provides the order without any sorting.
+
+#### Cutting up the map
+
+When the game starts, the map is cut in half. Both halves are cut in half again, and after six rounds the map consists of 64 pieces, called sectors. Every cut becomes a node in a binary tree, with the two halves as its children.
+
+<p align="center">
+  <img src="Media/Diagram_BSP_Cuts.svg" alt="Five stages of the map with 1, 2, 4, 8 and 64 sectors. Below each stage is the matching binary tree.">
+</p>
+
+Doom places its cuts along the walls of a level. Here they always go through the middle, which is simpler and makes all sectors the same size. About one in five sectors is then filled with a wall in a random color, so the map looks different after every restart.
+
+#### Drawing from near to far
+
+For each frame the engine walks through the tree, beginning with the first cut. At every cut it checks which side the player is on and visits that side first. A wall on the other side can never hide something on the player's side, so nothing has to be corrected later.
+
+Each column is filled only once per frame. When a wall has taken a column, everything that follows is behind it and skips that column.
+
+<p align="center">
+  <img src="Media/Diagram_BSP_Order.svg" alt="Left: the 64 sectors numbered in the order they are visited, starting with the player's half of the map. Right: the picture after sector 4, 17, 33 and 64.">
+</p>
+
+The thick yellow line is the first cut. The 32 sectors on the player's side come first, then the other half. Wall 21 shows why this saves work: it stands behind wall 17, finds all of its columns taken, and is not drawn at all.
+
+#### Placing a wall on the screen
+
+Seen from above, each side of a wall is a line between two points. For both points the engine calculates how far ahead of the player they are (`depth`) and how far to the side (`side`). This gives the two vertical edges of the wall on the screen:
+
+```
+column = 64 + 64 * side / (depth * tan(fov / 2))
+height = 2400 / depth
+```
+
+Between the two edges the height changes evenly from column to column.
+
+<p align="center">
+  <img src="Media/Visual_Scene.png" width="230" alt="Sketch of three walls on the display, each with two vertical edges">
+</p>
+
+Walls that reach beyond the field of view are cut off at its border first. Without this step, a wall right next to the player would be stretched across the screen. The calculation is described in detail above `DrawSegment` in [`src/BSP_Engine.cpp`](src/BSP_Engine.cpp).
+
+
+### Sending only what changed
+
+The display is connected over SPI, a serial bus. Even at 8 MHz, the highest speed the Mega supports, sending a full frame takes 33 ms. The display keeps its last picture by itself, though, so both renderers only send the difference. They remember the height and color of every column and compare:
+
+| Compared to the last frame       | What is sent                           |
+| -------------------------------- | -------------------------------------- |
+| Same color, same height          | Nothing                                |
+| Same color, different height     | The strips at the top and the bottom   |
+| Different color                  | The column is drawn again              |
+
+<p align="center">
+  <img src="Media/Diagram_Changed_Pixels.svg" alt="Two pictures in a row and the pixels that were sent to get from the first to the second: 2,965 of 16,384.">
+</p>
+
+The example shows a view with many walls. On average, turning by one step sends about 1,100 pixels and walking one step about 200. These numbers come from running the BSP renderer on a PC and counting the pixels it sends. The frame counter and the minimap are drawn again in every frame, which adds about 1,600. With both turned on, the engine runs at 18 frames per second in the photo at the top.
+
+
+### Fitting into 8 KB
+
+This is how the 8,192 bytes of RAM are used while the BSP renderer is running:
+
+| Used for                              |        Bytes |
+| ------------------------------------- | -----------: |
+| BSP tree, 127 nodes                   |        2,413 |
+| List of the 64 sectors                |        1,090 |
+| Map of the raycaster, 24×24 cells     |        1,152 |
+| Column buffers                        |          640 |
+| Arduino core, libraries and the rest  |    about 530 |
+| Free for the stack                    |  about 2,360 |
+
+A tree node takes up 17 bytes. A seventh round of cuts would need more than 9 KB in total, so 64 sectors are the limit on this board.
+
+
+## Build it yourself
+
+You need an Arduino Mega 2560 and a 1.5" RGB OLED (128×128 pixels, SSD1351 driver, SPI). Six push buttons are optional, because the engine can also be controlled from the keyboard.
+
+| Display       | Mega 2560                             |
+| ------------- | ------------------------------------- |
+| SCLK (CLK)    | 52                                    |
+| MOSI (DIN)    | 51                                    |
+| CS            | 10                                    |
+| DC            | 9                                     |
+| RST           | 8                                     |
+| VCC, GND      | See the data sheet of your display    |
+
+Each button connects its pin to GND. The internal pull-up resistors are switched on, so no extra resistors are needed. The pins are listed under [Controls](#controls).
+
+The project is built with [PlatformIO](https://platformio.org/install), either in VS Code or on the command line. Get the code first:
+
+```bash
+git clone https://github.com/GhostlyActive/Ghost-Engine-Classic-2D.git
+cd Ghost-Engine-Classic-2D
+```
+
+In [`platformio.ini`](platformio.ini), `upload_port` and `monitor_port` are set to the port on my computer. Change them to yours, or delete both lines and PlatformIO will look for the board itself. Then compile and upload:
+
+```bash
+pio run -t upload
+pio device monitor
+```
+
+The libraries (Adafruit GFX, Adafruit SSD1351 and Bounce2) are downloaded during the first build.
 
 
 ## Controls
 
-Hardware buttons and Serial Monitor (`115200` baud) work in parallel.
-Hold a hardware button for continuous motion; each Serial keystroke is a
-single discrete step.
+**PLAY** starts the BSP renderer. The player begins in a corner of a random map and can walk around freely.
 
-| Action       | Button (pin) | Key |
-| ------------ | ------------ | --- |
-| Forward      | F (D2)       | `w` |
-| Backward     | B (D3)       | `s` |
-| Rotate left  | L (D4)       | `a` |
-| Rotate right | R (D5)       | `d` |
-| Action 1     | A1 (D6)      | `e` |
-| Action 2     | A2 (D7)      | `q` |
-| Help         | —            | `h` |
+**RAYCAST** opens a map editor with 24×24 cells. You place walls there and then enter the map in first person.
 
-All gameplay tuning (movement rates, FOV, wall density, sky/floor colors,
-spawn point, …) lives in [`include/BSP_Settings.h`](include/BSP_Settings.h).
+| Button   | Pin | Key | Menu           | PLAY         | Map editor           | Raycaster    |
+| -------- | --- | --- | -------------- | ------------ | -------------------- | ------------ |
+| Forward  | 2   | `w` | Select PLAY    | Walk forward | Cursor up            | Step forward |
+| Backward | 3   | `s` | Select RAYCAST | Walk back    | Cursor down          | Step back    |
+| Left     | 4   | `a` |                | Turn left    | Cursor left          | Turn left    |
+| Right    | 5   | `d` |                | Turn right   | Cursor right         | Turn right   |
+| Action 1 | 6   | `e` | Confirm        |              | Change the cell      |              |
+| Action 2 | 7   | `q` |                |              | Start at the cursor  |              |
 
+The keys work in the serial monitor at 115200 baud, and `h` prints a list of them. In PLAY the buttons can be held down. Everywhere else, and on the keyboard, each press is one step.
 
----
-
-# How the rendering works
-
-```
-   Map gen (once)         Per frame
-   --------------         -------------------------------------------
-   BSP subdivide    -->   FOV update -> RenderBSP (front-to-back)
-                                              |
-                                              v
-                                          DrawWall -> DrawSegment
-                                                          |
-                                                          v
-                                                     FillSegment
-                                                          |
-                                                          v
-                                              per-column SPI write
-```
+In the map editor, Action 1 switches a cell from empty to blue, green, red and back to empty. The raycaster only starts if the cell under the cursor is empty. To return to the menu, press the reset button on the board.
 
 
-## 1. BSP map generation
+## Settings
 
-The world is one square. We split it `iteration` times, alternating
-vertical and horizontal cuts with a ratio constraint that prevents skinny
-sectors. Leaves of the resulting binary tree are the playable rooms.
+The most important values for PLAY are in [`include/BSP_Settings.h`](include/BSP_Settings.h):
 
-```
-   iter 0          iter 1            iter 2
+| Setting                | Default | Meaning                                         |
+| ---------------------- | ------- | ----------------------------------------------- |
+| `WALL_DENSITY_PERCENT` | 22      | Share of sectors that become walls, in percent  |
+| `HOLD_MOVE_RATE`       | 3.0     | Walking speed per frame                         |
+| `HOLD_TURN_RATE`       | 0.06    | Turning speed per frame, in radians             |
+| `ENABLE_FLOOR_AND_SKY` | 1       | Colored floor and sky, or black if set to 0     |
+| `ENABLE_FPS_COUNTER`   | 1       | Frame counter in the top left corner            |
+| `ENABLE_MINIMAP`       | 1       | Minimap in the top right corner                 |
 
-  +--------+      +----+----+       +---+--+----+
-  |        |      |    |    |       |   |  |    |
-  |        |  ->  |    |    |  ->   +---+--+----+
-  |        |      |    |    |       |     |    |
-  |        |      |    |    |       |     +-+--+
-  +--------+      +----+----+       +-----+-+--+
-```
-
-`iteration = 6` gives **64 leaves**. Each leaf is a 13-byte `Container`
-with `constexpr` member functions for the derived geometry (`cx()`,
-`cy()`, `edge_lu()` …), so edges and the center are recomputed on demand
-without any storage cost. The tree node is 17 bytes total. Sectors are
-randomly flagged as walls afterwards; the spawn sector is forced empty
-so every wall sits in front of the player.
+The field of view is part of `View` in [`include/BSP_Engine.h`](include/BSP_Engine.h). The raycaster has its own values in [`include/Raycasting_Settings.h`](include/Raycasting_Settings.h).
 
 
-## 2. Front-to-back BSP traversal
+## Code overview
 
-This is the *Doom* trick. We walk the tree once, picking the player's
-side of the split first at every inner node. Combined with the
-per-column occlusion buffer in step 4, we never z-sort and never
-overdraw.
+| File                                                             | Content                                              |
+| ---------------------------------------------------------------- | ---------------------------------------------------- |
+| [`src/main.cpp`](src/main.cpp)                                   | Start-up of display, serial port and menu            |
+| [`src/Menu.cpp`](src/Menu.cpp)                                   | Start menu                                           |
+| [`src/Game.cpp`](src/Game.cpp)                                   | PLAY: map setup, movement, collision, minimap, FPS   |
+| [`src/BSP_Engine.cpp`](src/BSP_Engine.cpp)                       | BSP tree and wall renderer                           |
+| [`src/Raycasting_Engine.cpp`](src/Raycasting_Engine.cpp)         | Raycaster                                            |
+| [`src/Raycasting_Map_Editor.cpp`](src/Raycasting_Map_Editor.cpp) | Map editor for the raycaster                         |
+| [`src/Controls.cpp`](src/Controls.cpp)                           | Buttons and keyboard input                           |
+| [`include/Display_Driver.h`](include/Display_Driver.h)           | Display pins and colors                              |
 
-```
-                BSP tree                       Map (top-down)
-
-                   *                           +-----+-----+
-                  / \                          |     |     |
-                 /   \                         |  L  |  R  |
-                L     R                        |     |     |
-               / \   / \                       +--*--+-----+
-              a   b c   d                         player
-                                       
-   Player is on the left side of the root split, so:
-       RenderBSP(L)  -- drawn first into xBuffer
-       RenderBSP(R)  -- drawn second, but already occluded
-   Recursing into L picks the nearer of {a, b} first by the same rule.
-```
-
-The split axis at each inner node is recovered from the children's
-geometry: same X column → horizontal split, same Y row → vertical split.
-No per-node split-plane needs to be stored (precious bytes saved).
+A good starting point is `Game_loop` in [`src/Game.cpp`](src/Game.cpp). It shows one complete frame, from drawing the walls to reading the buttons.
 
 
-## 3. Wall projection + FOV clipping — `DrawSegment`
+## Videos and background
 
-For each visible wall face we have two world endpoints. They go through
-a **camera transform** and a **3-plane clip**:
+The engine started as my bachelor's thesis. The videos are from 2020 and show the original version:
 
-```
-                       ^ forward
-                       |
-        \              |              /
-         \   outside   |   outside   /
-   left FOV  \          |          /  right FOV
-    plane     \  visible cone  /     plane
-               \        |        /
-                \       |       /
-                 \______|______/
-                        |
-                     PLAYER
-```
-
-```
-   wall in world :   A *-------------* B
-                                              ^ forward
-   in camera space:                            |
-                              outside left  /  |  inside
-                                          /    |
-                              A *--------/-----* B
-                                       A'      
-   
-   A is outside the left FOV plane.
-   Linearly interpolate A onto the plane -> A'.
-   A' has the correct depth at the FOV boundary,
-   so the wall does not "stretch into the middle".
-```
-
-The clipping uses three half-spaces (Sutherland-Hodgman, one segment
-endpoint pair, one plane at a time):
-
-| Plane       | Inside half-space                       |
-| ----------- | --------------------------------------- |
-| Near plane  | `depth >= NEAR_PLANE_DEPTH`             |
-| Right FOV   | `lateral <=  depth · tan(FOV/2)`        |
-| Left  FOV   | `lateral >= -depth · tan(FOV/2)`        |
-
-After the clip, both endpoints sit inside the visible cone, so the
-projection is a clean perspective divide:
-
-```
-   screen_x = w/2 + (lateral / depth) / tan(FOV/2) · (w/2)
-```
-
-Why both clips and not just the near plane: with a near-plane clip
-alone, a wall edge that runs past the side of the FOV gets yanked
-forward to `depth = 1`. Its line height blows up to full screen at the
-edge, regardless of how far the wall actually is — the "wall in your
-face" artifact when walking parallel to a wall.
-
-
-## 4. Per-column drawing — `FillSegment` + buffers
-
-We maintain three flat 128-element arrays, one entry per screen column:
-
-| Buffer           | Type       | Meaning                              |
-| ---------------- | ---------- | ------------------------------------ |
-| `xBuffer[x]`     | `bool`     | column already drawn this frame?     |
-| `yBuffer[x]`     | `int`      | line height drawn last frame         |
-| `colorBuffer[x]` | `uint16_t` | RGB565 color drawn last frame        |
-
-`xBuffer` is the **occlusion list** that powers front-to-back rendering:
-
-```
-   one screen column over time:
-
-        wall A (closer)          wall B (farther)
-        ---------------          ----------------
-        FillSegment runs         FillSegment runs
-        xBuffer[x] is false  ->  xBuffer[x] is true
-        paints column            skip column
-        sets xBuffer[x] = true   (already painted by A)
-```
-
-`yBuffer` and `colorBuffer` enable a **delta redraw**. SPI is the
-bottleneck on AVR, so columns whose height *and* color match last frame
-send zero pixels. Only the differing strips at the top and bottom of a
-shrinking wall, or a single full-column repaint on a color change, hit
-the bus.
-
-Line height is perspective-correct:
-
-```
-   line_height = WALL_PROJ_SCALE / depth
-```
-
-Across a wall, `1/depth` (NOT `depth` itself) is interpolated linearly
-between the two endpoints — the same trick the PlayStation 1 famously
-skipped, hence its wobbly textures.
-
-Above and below the wall column we paint a sky strip and a floor strip
-when `ENABLE_FLOOR_AND_SKY = 1`. The horizon gives the eye a stable
-up/down reference during rotation. Set the flag to `0` for the original
-solid-black look.
-
-
-## 5. HUD overlays
-
-Two cosmetic overlays are drawn on top of the world each frame, after
-the column cleanup pass:
-
-| Toggle (in `BSP_Settings.h`) | Effect                                          |
-| ---------------------------- | ----------------------------------------------- |
-| `ENABLE_FPS_COUNTER`         | Small white digits in the top-left, refreshed twice per second. Always repainted so a wall sliding into the corner cannot half-eat the digits. |
-| `ENABLE_MINIMAP`             | 32×32 top-down view of the BSP map in the top-right. Walls in their real color, a white dot for the player, a yellow line for the view direction. |
-
-Each overlay is gated by an `#if` on its toggle, so disabling either one
-removes both the data and the call sites at compile time — zero runtime
-cost when off.
-
-```
-   +------------+------+
-   | FPS        | MAP  |
-   |            |      |
-   +            +------+
-   |        wall view  |
-   |                   |
-   |                   |
-   +-------------------+
-```
-
-
----
-
-# The game
-
-Boot opens a two-entry menu:
-
-- **PLAY** — generates a BSP world with random colored walls and drops
-  you into it. No enemies, no goal: walk around. Spawn is in a corner
-  with the map boundary at your back.
-
-- **RAYCAST** — opens the Lode-style raycaster path with its own grid
-  map editor (place walls in a 24×24 grid, then enter first-person view).
-
-
-<table align="center">
-  <tr>
-    <td align="center"><img src="/Media/Game_update_2026.jpeg" width="400" alt="Game update 2026"></td>
-    <td align="center"><img src="/Media/Scene.png"             width="400" alt="Scene from the engine"></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="/Media/Visual_Scene.png" width="400" alt="Wall rendering"></td>
-    <td align="center"><img src="/Media/Map_Editor.jpeg"  width="400" alt="Map editor"></td>
-  </tr>
-</table>
+- [Part 1: Raycasting](https://www.youtube.com/watch?v=qZ-Zb0XWOaE)
+- [Part 2: Binary space partitioning](https://www.youtube.com/watch?v=hn20NuFTSxg)
+- [Final part: The finished game](https://www.youtube.com/watch?v=XWTsxJl02wU)
+- [Bonus: Rendering on an 8×32 LED matrix](https://www.youtube.com/watch?v=WRVSrZ5XRVQ)
 
 <p align="center">
-  <img src="/Media/Wolfenstein 3D.jpeg" width="100%" alt="Wolfenstein 3D reference">
+  <img src="Media/Final_Game.png" width="277" alt="The original game with a hand, a health display and a compass">
+  <img src="Media/Map_Editor.jpeg" width="257" alt="The original map editor with an 8×8 grid, a crosshair and colored walls"><br>
+  <sub>The original game and its map editor</sub>
 </p>
+
+
+## License
+
+The project is released under the [MIT License](LICENSE). Parts of the raycaster are based on code by Lode Vandevenne and stay under the BSD 2-Clause License, see [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt). The *Wolfenstein 3D* screenshot belongs to id Software and is not covered by these licenses.
