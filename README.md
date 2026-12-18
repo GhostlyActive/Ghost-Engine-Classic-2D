@@ -201,7 +201,7 @@ cd Ghost-Engine-Classic-2D
 pio run -t upload
 ```
 
-PlatformIO finds the board by itself. To control the engine from the keyboard, open the serial monitor with `pio device monitor`.
+PlatformIO finds the board by itself. With the extension, open the project folder in VS Code and use the terminal of PlatformIO for these commands, because other terminals do not know `pio`. To control the engine from the keyboard, open the serial monitor with `pio device monitor`.
 
 
 ## Changing the code
@@ -215,7 +215,7 @@ Start the simulator [on your own computer](#option-1-simulator). It watches the 
 5. To see if a change makes the engine faster, compare the time per frame on the same map number before and after.
 6. When everything works, upload it to the board with `pio run -t upload`, if you have one.
 
-The pins of the display and the buttons are also listed in [`simulator/src/emulator/wiring.ts`](simulator/src/emulator/wiring.ts). If you change them in `include`, change them there too.
+The pins of the display and the buttons are also listed in [`simulator/src/emulator/wiring.ts`](simulator/src/emulator/wiring.ts). If you change them in `include`, change them there too. The simulator knows the pins 2 to 13. Others have to be added in [`board.ts`](simulator/src/emulator/board.ts) first.
 
 The online version is updated automatically after every push to `main`, as long as the build and all tests succeed.
 
